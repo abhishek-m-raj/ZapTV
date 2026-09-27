@@ -58,7 +58,7 @@ class HiveDb {
       final i = box.get(key) != null;
       return i;
     } catch (e) {
-      return false;     
+      return false;
     }
   }
 
@@ -67,5 +67,16 @@ class HiveDb {
       final box = Hive.box(name);
       box.clear();
     }
+  }
+
+  static const String _lastInstalledVersionKey = 'last_installed_version';
+
+  String? getLastInstalledVersion() {
+    final val = getData(_lastInstalledVersionKey);
+    return val is String ? val : null;
+  }
+
+  Future<void> saveLastInstalledVersion(String version) async {
+    await putData(_lastInstalledVersionKey, version);
   }
 }

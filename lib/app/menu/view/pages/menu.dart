@@ -9,6 +9,7 @@ import 'package:zaptv/app/menu/view/widgets/jiotv_login_dialog.dart';
 import 'package:zaptv/core/config/locator.dart';
 import 'package:zaptv/core/services/hive_db.dart';
 import 'package:zaptv/core/services/jiotvgo_process_service.dart';
+import 'package:zaptv/core/services/upgrader/export.dart';
 import 'package:zaptv/core/widgets/tv_focusable_button.dart';
 
 class MenuPage extends StatefulWidget {
@@ -164,7 +165,7 @@ class _MenuPageState extends State<MenuPage> {
                   ),
                   const Spacer(),
                   Padding(
-                    padding: const EdgeInsets.all(16.0),
+                    padding: const EdgeInsets.symmetric(horizontal: 16.0),
                     child: TvFocusableButton(
                       isJioLoggedIn: _isJioLoggedIn,
                       onPressed: () async {
@@ -183,6 +184,17 @@ class _MenuPageState extends State<MenuPage> {
                       label: Text(
                         _isJioLoggedIn ? "JioTV: Logged In" : "JioTV Login",
                       ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                    child: TvFocusableButton(
+                      onPressed: () {
+                        loc<UpgraderService>().check4updates(true);
+                      },
+                      icon: const Icon(Icons.system_update_outlined),
+                      label: const Text("Check Updates"),
                     ),
                   ),
                   const SizedBox(height: 20),

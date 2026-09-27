@@ -5,14 +5,14 @@ import 'package:media_kit/media_kit.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:zaptv/app/home/view/pages/home.dart';
 import 'package:zaptv/core/config/locator.dart';
+import 'package:zaptv/core/config/navigator.dart';
+import 'package:zaptv/core/services/upgrader/export.dart';
 import 'package:get_it/get_it.dart';
 
 final shortcuts = {
   // 🖥️ TV-specific shortcuts
   ...{
     LogicalKeySet(LogicalKeyboardKey.select): const ActivateIntent(),
-    // LogicalKeySet(LogicalKeyboardKey.select): const ActivateIntent(),
-    // LogicalKeySet(LogicalKeyboardKey.space): const ActivateIntent(),
     LogicalKeySet(LogicalKeyboardKey.arrowLeft): const DirectionalFocusIntent(
       TraversalDirection.left,
     ),
@@ -30,10 +30,15 @@ final shortcuts = {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Device.ensureInitialized();
   MediaKit.ensureInitialized();
   configTouchDevices();
   await setupLocator();
   await GetIt.instance.allReady();
+
+  // Initialize Upgrader service
+  await loc<UpgraderService>().init();
+
   try {
     await WakelockPlus.enable();
   } catch (_) {}
@@ -62,6 +67,7 @@ class ZapTV extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: rootNavigatorKey,
       title: 'ZapTV',
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
