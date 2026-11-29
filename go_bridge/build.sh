@@ -80,6 +80,7 @@ build_target() {
             esac
             ;;
         linux)
+            unset CC
             export GOOS=linux
             case "$target_arch" in
                 amd64)  export GOARCH=amd64 ;;
@@ -89,6 +90,7 @@ build_target() {
             out_dir="../linux/lib"
             ;;
         darwin)
+            unset CC
             export GOOS=darwin
             case "$target_arch" in
                 amd64)  export GOARCH=amd64 ;;

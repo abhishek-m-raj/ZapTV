@@ -53,6 +53,8 @@ func ensureInitialized(dataDir string) error {
 			// and not writable).
 			os.Setenv("JIOTV_PATH_PREFIX", goDataDir)
 		}
+		// Ensure /logout endpoint is always enabled for in-app session clearing.
+		os.Setenv("JIOTV_DISABLE_LOGOUT", "false")
 
 		if err := cmd.LoadConfig(""); err != nil {
 			initErr = fmt.Errorf("failed to load config: %w", err)
@@ -141,6 +143,26 @@ func JioTVGoIsRunning() C.int {
 		return 1
 	}
 	return 0
+}
+
+//export JioTVGoIsLoggedIn
+func JioTVGoIsLoggedIn() C.int {
+	if store.KVS == nil {
+		if goDataDir == "" {
+			return 0
+		}
+		if err := ensureInitialized(""); err != nil {
+			return 0
+		}
+	}
+	creds, err := utils.GetJIOTVCredentials()
+	if err != nil || creds == nil {
+		return 0
+	}
+	if creds.AccessToken == "" || creds.SSOToken == "" {
+		return 0
+	}
+	return 1
 }
 
 //export JioTVGoSendOTP

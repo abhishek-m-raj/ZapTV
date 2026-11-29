@@ -32,6 +32,8 @@ typedef _VerifyOTPNative = Int32 Function(Pointer<Utf8> number, Pointer<Utf8> ot
 typedef _VerifyOTPDart = int Function(Pointer<Utf8> number, Pointer<Utf8> otp);
 typedef _SetDataDirNative = Void Function(Pointer<Utf8> dataDir);
 typedef _SetDataDirDart = void Function(Pointer<Utf8> dataDir);
+typedef _IsLoggedInNative = Int32 Function();
+typedef _IsLoggedInDart = int Function();
 
 class JiotvGoFfi {
   late final DynamicLibrary _lib;
@@ -43,6 +45,7 @@ class JiotvGoFfi {
   _SendOTPDart? _sendOtp;
   _VerifyOTPDart? _verifyOtp;
   _SetDataDirDart? _setDataDir;
+  _IsLoggedInDart? _isLoggedIn;
 
   bool _loaded = false;
 
@@ -82,7 +85,9 @@ class JiotvGoFfi {
             .lookupFunction<_VerifyOTPNative, _VerifyOTPDart>('JioTVGoVerifyOTP');
         _setDataDir = _lib
             .lookupFunction<_SetDataDirNative, _SetDataDirDart>('JioTVGoSetDataDir');
-        talker.info('[JioTV FFI] Successfully bound JioTVGoSendOTP, JioTVGoVerifyOTP, and JioTVGoSetDataDir functions');
+        _isLoggedIn = _lib
+            .lookupFunction<_IsLoggedInNative, _IsLoggedInDart>('JioTVGoIsLoggedIn');
+        talker.info('[JioTV FFI] Successfully bound JioTVGoSendOTP, JioTVGoVerifyOTP, JioTVGoSetDataDir, and JioTVGoIsLoggedIn functions');
       } catch (e, st) {
         talker.error('[JioTV FFI] Failed to lookup OTP/SetDataDir functions', e, st);
       }
@@ -182,6 +187,15 @@ class JiotvGoFfi {
   bool get isRunning {
     if (!_loaded) return false;
     return _isRunning() == 1;
+  }
+
+  /// Whether the native library exposes `JioTVGoIsLoggedIn`.
+  bool get hasIsLoggedIn => _loaded && _isLoggedIn != null;
+
+  /// Returns true if JioTV credentials are present in the Go store.
+  bool isLoggedIn() {
+    if (!hasIsLoggedIn) return false;
+    return _isLoggedIn!() == 1;
   }
 
   /// Returns the last error message from the Go bridge, or null if none.

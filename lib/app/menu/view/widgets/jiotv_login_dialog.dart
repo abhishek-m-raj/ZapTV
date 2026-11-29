@@ -58,6 +58,7 @@ class _JiotvLoginDialogState extends State<JiotvLoginDialog> {
 
   @override
   void dispose() {
+    _dialogFocusNode.dispose();
     _mobileController.dispose();
     _otpController.dispose();
     super.dispose();
@@ -90,6 +91,7 @@ class _JiotvLoginDialogState extends State<JiotvLoginDialog> {
         _statusMessage = res['message'];
         if (_isSuccess) {
           _otpSent = true;
+          _currentFocus = DialogFocus.field;
           talker.info(
             '[LoginDialog] OTP sent successfully, state set to otpSent=true',
           );
@@ -130,16 +132,8 @@ class _JiotvLoginDialogState extends State<JiotvLoginDialog> {
 
       if (_isSuccess) {
         talker.info(
-          '[LoginDialog] OTP verification successful, restarting server to load credentials...',
+          '[LoginDialog] OTP verification successful, closing dialog...',
         );
-        // Restart the server so it picks up the newly saved credentials.
-        if (mounted) {
-          setState(() {
-            _statusMessage = 'Login successful! Starting JioTV server...';
-          });
-        }
-        await _processService.restartServer();
-        talker.info('[LoginDialog] Server restarted, closing dialog...');
         if (mounted) {
           Navigator.of(context).pop(true);
         }
@@ -322,7 +316,7 @@ class _JiotvLoginDialogState extends State<JiotvLoginDialog> {
                   fieldKey: _otpKey,
                   isFocused: _currentFocus == DialogFocus.field,
                   controller: _otpController,
-                  keyboardType: TextInputType.text,
+                  keyboardType: TextInputType.number,
                   maxLength: 6,
                   labelText: 'Enter OTP',
                 ),

@@ -11,16 +11,20 @@ class JiotvGoProcessService {
   static const String baseUrl = 'http://localhost:5050';
 
   final JiotvGoFfi _ffi = JiotvGoFfi();
-  bool _isStarting = false;
+  Future<void>? _startFuture;
 
   /// Whether the server is running via FFI.
   bool get isRunning => _ffi.isRunning;
 
   /// Initialize and start the JioTV-Go server via FFI.
-  Future<void> initAndStart() async {
-    if (_isStarting) return;
-    _isStarting = true;
+  /// Concurrent calls await the same in-flight startup future.
+  Future<void> initAndStart() {
+    return _startFuture ??= _doInitAndStart().whenComplete(() {
+      _startFuture = null;
+    });
+  }
 
+  Future<void> _doInitAndStart() async {
     try {
       if (await isServerRunning()) {
         talker.info('[JioTV FFI] Server is already running on $baseUrl');
@@ -47,8 +51,6 @@ class JiotvGoProcessService {
       }
     } catch (e, st) {
       talker.handle(e, st, '[JioTV FFI] Initialization failed');
-    } finally {
-      _isStarting = false;
     }
   }
 
@@ -86,15 +88,18 @@ class JiotvGoProcessService {
   /// Ensures the server is running before checking.
   Future<bool> isLoggedIn() async {
     try {
-      // Make sure the server is actually up before checking login
       await ensureRunning();
 
+      if (_ffi.hasIsLoggedIn) {
+        return _ffi.isLoggedIn();
+      }
+
       final response = await http
-          .get(Uri.parse('$baseUrl/playlist.m3u'))
+          .get(Uri.parse(baseUrl))
           .timeout(const Duration(seconds: 5));
-      if (response.statusCode == 200 && response.body.contains('#EXTM3U')) {
-        // If the playlist has channels (body length > 100), we are logged in.
-        return response.body.length > 100;
+      if (response.statusCode == 200) {
+        return response.body.contains('Logout from account') &&
+            !response.body.contains('Open login dialog');
       }
       return false;
     } catch (_) {
@@ -114,37 +119,74 @@ class JiotvGoProcessService {
     return cleaned;
   }
 
+  String _extractErrorMessage(String body, String fallback) {
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map && decoded['message'] != null) {
+        final msg = decoded['message'].toString().trim();
+        // Unwrap nested upstream Jio JSON error if embedded in Go's error string:
+        // e.g. 'request failed with status code: 400 body: {"code":1002,"message":"..."}'
+        final bodyMarkerIdx = msg.indexOf('body:');
+        if (bodyMarkerIdx != -1) {
+          final innerRaw = msg.substring(bodyMarkerIdx + 'body:'.length).trim();
+          try {
+            final innerDecoded = jsonDecode(innerRaw);
+            if (innerDecoded is Map && innerDecoded['message'] != null) {
+              final innerMsg = innerDecoded['message'].toString().trim();
+              if (innerMsg.isNotEmpty) return innerMsg;
+            }
+          } catch (_) {}
+        }
+        if (msg.isNotEmpty) return msg;
+      }
+    } catch (_) {}
+    return fallback;
+  }
+
   Future<Map<String, dynamic>> sendOtp(String mobileNumber) async {
     final formatted = _formatMobile(mobileNumber);
     talker.info('[ProcessService] Sending OTP to $formatted');
 
-    // Bypass FFI because modifying credentials via FFI doesn't update the
-    // running HTTP server's memory. Hit the HTTP server directly.
+    await ensureRunning();
+    if (!await isServerRunning()) {
+      final ffiErr = _ffi.getLastError();
+      return {
+        'success': false,
+        'message': ffiErr != null && ffiErr.isNotEmpty
+            ? 'JioTV server unavailable: $ffiErr'
+            : 'JioTV server is not running. Please try again.',
+      };
+    }
+
     final url = '$baseUrl/login/sendOTP';
-    talker.info('[ProcessService] Trying HTTP fallback: $url');
     try {
       final res = await http
           .post(
             Uri.parse(url),
             headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({'mobile': formatted}),
+            body: jsonEncode({'number': formatted}),
           )
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 15));
       talker.info(
-        '[ProcessService] HTTP response code: ${res.statusCode}, body: ${res.body}',
+        '[ProcessService] sendOTP response code: ${res.statusCode}, body: ${res.body}',
       );
       if (res.statusCode == 200) {
-        talker.info('[ProcessService] OTP sent successfully via HTTP fallback');
         return {'success': true, 'message': 'OTP sent successfully'};
       }
+      return {
+        'success': false,
+        'message': _extractErrorMessage(
+          res.body,
+          'Failed to send OTP. Please check mobile number.',
+        ),
+      };
     } catch (e, st) {
-      talker.error('[ProcessService] HTTP fallback sendOtp failed', e, st);
+      talker.error('[ProcessService] sendOtp failed', e, st);
+      return {
+        'success': false,
+        'message': 'Could not connect to JioTV server.',
+      };
     }
-
-    return {
-      'success': false,
-      'message': 'Failed to send OTP. Please check mobile number.',
-    };
   }
 
   Future<Map<String, dynamic>> verifyOtp(
@@ -156,72 +198,114 @@ class JiotvGoProcessService {
       '[ProcessService] Verifying OTP for $formatted (OTP length: ${otp.length})',
     );
 
-    // Bypass FFI because modifying credentials via FFI doesn't update the
-    // running HTTP server's memory. Hit the HTTP server directly.
+    await ensureRunning();
+    if (!await isServerRunning()) {
+      final ffiErr = _ffi.getLastError();
+      return {
+        'success': false,
+        'message': ffiErr != null && ffiErr.isNotEmpty
+            ? 'JioTV server unavailable: $ffiErr'
+            : 'JioTV server is not running. Please try again.',
+      };
+    }
+
     final url = '$baseUrl/login/verifyOTP';
-    talker.info('[ProcessService] Trying HTTP fallback: $url');
     try {
       final res = await http
           .post(
             Uri.parse(url),
             headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({'mobile': formatted, 'otp': otp}),
+            body: jsonEncode({'number': formatted, 'otp': otp}),
           )
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 15));
       talker.info(
-        '[ProcessService] HTTP response code: ${res.statusCode}, body: ${res.body}',
+        '[ProcessService] verifyOTP response code: ${res.statusCode}, body: ${res.body}',
       );
       if (res.statusCode == 200) {
-        talker.info(
-          '[ProcessService] OTP verified successfully via HTTP fallback',
-        );
+        try {
+          final decoded = jsonDecode(res.body);
+          if (decoded is Map && decoded['status'] == 'success') {
+            return {'success': true, 'message': 'OTP verified successfully'};
+          }
+          if (decoded is Map) {
+            return {
+              'success': false,
+              'message':
+                  decoded['message']?.toString() ??
+                  'Failed to verify OTP. Please check the code.',
+            };
+          }
+        } catch (_) {}
         return {'success': true, 'message': 'OTP verified successfully'};
       }
+      return {
+        'success': false,
+        'message': _extractErrorMessage(
+          res.body,
+          'Failed to verify OTP. Please check the code.',
+        ),
+      };
     } catch (e, st) {
-      talker.error('[ProcessService] HTTP fallback verifyOtp failed', e, st);
+      talker.error('[ProcessService] verifyOtp failed', e, st);
+      return {
+        'success': false,
+        'message': 'Could not connect to JioTV server.',
+      };
     }
-
-    return {
-      'success': false,
-      'message': 'Failed to verify OTP. Please check the code.',
-    };
   }
 
-  /// Clears stored JioTV credentials and restarts server without credentials.
+  /// Clears stored JioTV credentials via the server's /logout handler
+  /// (which updates both in-memory store/TV state and on-disk store).
   Future<void> logout() async {
     talker.info('[ProcessService] Logging out and clearing JioTV data...');
+    bool httpLoggedOut = false;
     try {
-      final dirPath = await _getDataDir();
-      final dir = Directory(dirPath);
-      if (await dir.exists()) {
-        final entries = dir.listSync();
-        for (final entry in entries) {
-          try {
-            await entry.delete(recursive: true);
-          } catch (e) {
-            talker.warning(
-              '[ProcessService] Failed to delete ${entry.path}: $e',
-            );
-          }
+      if (await isServerRunning()) {
+        final client = http.Client();
+        try {
+          final req = http.Request('GET', Uri.parse('$baseUrl/logout'))
+            ..followRedirects = false;
+          final streamed = await client.send(req).timeout(
+            const Duration(seconds: 10),
+          );
+          httpLoggedOut = streamed.statusCode < 400;
+          talker.info(
+            '[ProcessService] HTTP /logout status: ${streamed.statusCode}',
+          );
+        } finally {
+          client.close();
         }
       }
-      await restartServer();
-      talker.info(
-        '[ProcessService] Successfully logged out and restarted server',
-      );
     } catch (e, st) {
-      talker.error('[ProcessService] Logout error', e, st);
+      talker.error('[ProcessService] HTTP logout failed', e, st);
+    }
+
+    if (!httpLoggedOut) {
+      try {
+        final dirPath = await _getDataDir();
+        final dir = Directory(dirPath);
+        if (await dir.exists()) {
+          for (final entry in dir.listSync()) {
+            try {
+              await entry.delete(recursive: true);
+            } catch (e) {
+              talker.warning(
+                '[ProcessService] Failed to delete ${entry.path}: $e',
+              );
+            }
+          }
+        }
+      } catch (e, st) {
+        talker.error('[ProcessService] Fallback logout cleanup error', e, st);
+      }
     }
   }
 
-  /// Restart the server so it reloads credentials from disk.
-  /// Needed after login via FFI — the already-running server won't
-  /// pick up newly saved credentials without a restart.
+  /// Restart the server if it is not currently running.
   Future<void> restartServer() async {
-    talker.info('[JioTV FFI] Restarting server to reload credentials...');
+    talker.info('[JioTV FFI] Restarting server...');
     stopServer();
 
-    // Poll until the server actually stops (up to 5 seconds)
     bool stopped = false;
     for (int i = 0; i < 20; i++) {
       await Future.delayed(const Duration(milliseconds: 250));
@@ -234,11 +318,10 @@ class JiotvGoProcessService {
 
     if (!stopped) {
       talker.warning(
-        '[JioTV FFI] Server did not stop within 5s, forcing restart...',
+        '[JioTV FFI] Server did not stop within 5s, reusing running instance...',
       );
     }
 
-    _isStarting = false; // Reset the guard so initAndStart() can proceed
     await initAndStart();
   }
 
