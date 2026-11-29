@@ -4,6 +4,8 @@ import 'package:media_kit/media_kit.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:zaptv/app/home/view/pages/home.dart';
 import 'package:zaptv/core/config/locator.dart';
+import 'package:zaptv/core/config/navigator.dart';
+import 'package:zaptv/core/services/upgrader/export.dart';
 import 'package:get_it/get_it.dart';
 import 'package:zaptv/core/theme/app_theme.dart';
 
@@ -11,8 +13,6 @@ final shortcuts = {
   // 🖥️ TV-specific shortcuts
   ...{
     LogicalKeySet(LogicalKeyboardKey.select): const ActivateIntent(),
-    // LogicalKeySet(LogicalKeyboardKey.select): const ActivateIntent(),
-    // LogicalKeySet(LogicalKeyboardKey.space): const ActivateIntent(),
     LogicalKeySet(LogicalKeyboardKey.arrowLeft): const DirectionalFocusIntent(
       TraversalDirection.left,
     ),
@@ -32,10 +32,15 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   PaintingBinding.instance.imageCache.maximumSizeBytes = 256 * 1024 * 1024;
   PaintingBinding.instance.imageCache.maximumSize = 1000;
+  await Device.ensureInitialized();
   MediaKit.ensureInitialized();
   configTouchDevices();
   await setupLocator();
   await GetIt.instance.allReady();
+
+  // Initialize Upgrader service
+  await loc<UpgraderService>().init();
+
   try {
     await WakelockPlus.enable();
   } catch (_) {}

@@ -10,6 +10,9 @@ import 'package:zaptv/app/settings/view/pages/settings_page.dart';
 import 'package:zaptv/core/config/locator.dart';
 import 'package:zaptv/core/services/hive_db.dart';
 import 'package:zaptv/core/theme/app_theme.dart';
+import 'package:zaptv/core/services/jiotvgo_process_service.dart';
+import 'package:zaptv/core/services/upgrader/export.dart';
+import 'package:zaptv/core/widgets/tv_focusable_button.dart';
 
 class MenuPage extends StatefulWidget {
   final ChannelEntity currentChannel;
@@ -19,7 +22,8 @@ class MenuPage extends StatefulWidget {
     ChannelEntity channel,
     List<ChannelEntity> playlist,
     int categoryIndex,
-  ) onChannelSelected;
+  )
+  onChannelSelected;
   final VoidCallback onPop;
   final VoidCallback? onJioLoginSuccess;
 
@@ -63,20 +67,21 @@ class _MenuPageState extends State<MenuPage> {
     _selectedCategoryIndex = widget.initialCategoryIndex;
 
     _allChannels = widget.channels;
-    _jioChannels =
-        widget.channels.where((c) => c.id.endsWith('-jiotv')).toList();
-    _iptvChannels =
-        widget.channels.where((c) => !c.id.endsWith('-jiotv')).toList();
+    _jioChannels = widget.channels
+        .where((c) => c.id.endsWith('-jiotv'))
+        .toList();
+    _iptvChannels = widget.channels
+        .where((c) => !c.id.endsWith('-jiotv'))
+        .toList();
     _updateDisplayedChannels();
 
-    final hasCurrent =
-        _displayedChannels.any((c) => c.id == currentChannel.id);
+    final hasCurrent = _displayedChannels.any((c) => c.id == currentChannel.id);
     _focusedChannelNotifier = ValueNotifier<ChannelEntity?>(
       hasCurrent
           ? currentChannel
           : (_displayedChannels.isNotEmpty
-              ? _displayedChannels.first
-              : currentChannel),
+                ? _displayedChannels.first
+                : currentChannel),
     );
   }
 
@@ -100,8 +105,9 @@ class _MenuPageState extends State<MenuPage> {
 
   void _updateDisplayedChannels() {
     if (_selectedCategoryIndex == 1) {
-      _displayedChannels =
-          widget.channels.where((c) => _isFavorite(c)).toList();
+      _displayedChannels = widget.channels
+          .where((c) => _isFavorite(c))
+          .toList();
     } else if (_selectedCategoryIndex == 2) {
       _displayedChannels = _jioChannels;
     } else if (_selectedCategoryIndex == 3) {
@@ -127,8 +133,9 @@ class _MenuPageState extends State<MenuPage> {
       if (_selectedCategoryIndex == 1 &&
           isFav &&
           _focusedChannelNotifier.value == channel) {
-        _focusedChannelNotifier.value =
-            _displayedChannels.isNotEmpty ? _displayedChannels.first : null;
+        _focusedChannelNotifier.value = _displayedChannels.isNotEmpty
+            ? _displayedChannels.first
+            : null;
       } else if (_focusedChannelNotifier.value == channel) {
         // Trigger ValueNotifier update to refresh favorite star in header
         _focusedChannelNotifier.value = null;
@@ -161,10 +168,12 @@ class _MenuPageState extends State<MenuPage> {
       _selectedCategoryIndex = index;
       _updateDisplayedChannels();
       if (_displayedChannels.isNotEmpty) {
-        final hasCurrent =
-            _displayedChannels.any((c) => c.id == currentChannel.id);
-        _focusedChannelNotifier.value =
-            hasCurrent ? currentChannel : _displayedChannels.first;
+        final hasCurrent = _displayedChannels.any(
+          (c) => c.id == currentChannel.id,
+        );
+        _focusedChannelNotifier.value = hasCurrent
+            ? currentChannel
+            : _displayedChannels.first;
       } else {
         _focusedChannelNotifier.value = null;
       }
@@ -260,8 +269,9 @@ class _MenuPageState extends State<MenuPage> {
                                         ),
                                         decoration: BoxDecoration(
                                           color: const Color(0xFF10121A),
-                                          borderRadius:
-                                              BorderRadius.circular(4),
+                                          borderRadius: BorderRadius.circular(
+                                            4,
+                                          ),
                                           border: Border.all(
                                             color: const Color(0xFF1E212D),
                                             width: 1,
@@ -288,8 +298,7 @@ class _MenuPageState extends State<MenuPage> {
                                           ],
                                         ),
                                       ),
-                                      if (activeChannel
-                                          .group.isNotEmpty) ...[
+                                      if (activeChannel.group.isNotEmpty) ...[
                                         const SizedBox(width: 10),
                                         Container(
                                           padding: const EdgeInsets.symmetric(
@@ -298,8 +307,9 @@ class _MenuPageState extends State<MenuPage> {
                                           ),
                                           decoration: BoxDecoration(
                                             color: const Color(0xFF10121A),
-                                            borderRadius:
-                                                BorderRadius.circular(4),
+                                            borderRadius: BorderRadius.circular(
+                                              4,
+                                            ),
                                             border: Border.all(
                                               color: const Color(0xFF1E212D),
                                               width: 1,
@@ -324,8 +334,9 @@ class _MenuPageState extends State<MenuPage> {
                                           ),
                                           decoration: BoxDecoration(
                                             color: const Color(0xFF10121A),
-                                            borderRadius:
-                                                BorderRadius.circular(4),
+                                            borderRadius: BorderRadius.circular(
+                                              4,
+                                            ),
                                             border: Border.all(
                                               color: const Color(0xFF1E212D),
                                               width: 1,
@@ -372,8 +383,7 @@ class _MenuPageState extends State<MenuPage> {
                                 ),
                                 boxShadow: [
                                   BoxShadow(
-                                    color:
-                                        Colors.black.withValues(alpha: 0.5),
+                                    color: Colors.black.withValues(alpha: 0.5),
                                     blurRadius: 16,
                                     spreadRadius: 2,
                                     offset: const Offset(0, 4),
@@ -392,19 +402,17 @@ class _MenuPageState extends State<MenuPage> {
                                       fadeInDuration: const Duration(
                                         milliseconds: 150,
                                       ),
-                                      placeholder: (context, url) =>
+                                      placeholder: (context, url) => const Icon(
+                                        Icons.tv_rounded,
+                                        size: 60,
+                                        color: AppColors.claySoil,
+                                      ),
+                                      errorWidget: (context, url, error) =>
                                           const Icon(
-                                        Icons.tv_rounded,
-                                        size: 60,
-                                        color: AppColors.claySoil,
-                                      ),
-                                      errorWidget:
-                                          (context, url, error) =>
-                                              const Icon(
-                                        Icons.tv_rounded,
-                                        size: 60,
-                                        color: AppColors.claySoil,
-                                      ),
+                                            Icons.tv_rounded,
+                                            size: 60,
+                                            color: AppColors.claySoil,
+                                          ),
                                     ),
                                   ),
                                 ],
@@ -428,8 +436,9 @@ class _MenuPageState extends State<MenuPage> {
                                   Icon(
                                     Icons.search_off_rounded,
                                     size: 56,
-                                    color: AppColors.claySoil
-                                        .withValues(alpha: 0.5),
+                                    color: AppColors.claySoil.withValues(
+                                      alpha: 0.5,
+                                    ),
                                   ),
                                   const SizedBox(height: 12),
                                   const Text(
@@ -449,11 +458,11 @@ class _MenuPageState extends State<MenuPage> {
                               cacheExtent: 800.0,
                               gridDelegate:
                                   const SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 4,
-                                childAspectRatio: 16 / 9.5,
-                                crossAxisSpacing: 16,
-                                mainAxisSpacing: 16,
-                              ),
+                                    crossAxisCount: 4,
+                                    childAspectRatio: 16 / 9.5,
+                                    crossAxisSpacing: 16,
+                                    mainAxisSpacing: 16,
+                                  ),
                               itemCount: displayed.length,
                               itemBuilder: (context, index) {
                                 final channel = displayed[index];
@@ -461,11 +470,10 @@ class _MenuPageState extends State<MenuPage> {
 
                                 final isAutofocus =
                                     channel.id == currentChannel.id ||
-                                        (index == 0 &&
-                                            !displayed.any(
-                                              (c) =>
-                                                  c.id == currentChannel.id,
-                                            ));
+                                    (index == 0 &&
+                                        !displayed.any(
+                                          (c) => c.id == currentChannel.id,
+                                        ));
 
                                 return ChannelGridTile(
                                   key: ValueKey(channel.id),
@@ -624,8 +632,7 @@ class _ChannelGridTileState extends State<ChannelGridTile> {
                 _isSelectPressed = true;
                 _isLongPressTriggered = false;
                 _longPressTimer?.cancel();
-                _longPressTimer =
-                    Timer(const Duration(milliseconds: 500), () {
+                _longPressTimer = Timer(const Duration(milliseconds: 500), () {
                   if (mounted && widget.focusNode.hasFocus) {
                     _isLongPressTriggered = true;
                     HapticFeedback.mediumImpact();
@@ -683,15 +690,14 @@ class _ChannelGridTileState extends State<ChannelGridTile> {
                 color: _isFocused
                     ? AppColors.lightBronze
                     : (widget.isPlaying
-                        ? AppColors.lightBronze
-                        : const Color(0xFF1A1C26)),
+                          ? AppColors.lightBronze
+                          : const Color(0xFF1A1C26)),
                 width: _isFocused ? 2.5 : (widget.isPlaying ? 2 : 1),
               ),
               boxShadow: _isFocused
                   ? [
                       BoxShadow(
-                        color:
-                            AppColors.lightBronze.withValues(alpha: 0.35),
+                        color: AppColors.lightBronze.withValues(alpha: 0.35),
                         blurRadius: 16,
                         spreadRadius: 1,
                       ),
@@ -783,8 +789,7 @@ class _ChannelGridTileState extends State<ChannelGridTile> {
                                   size: 16,
                                 ),
                               )
-                            : const SizedBox.shrink(
-                                key: ValueKey("no_fav")),
+                            : const SizedBox.shrink(key: ValueKey("no_fav")),
                       ),
                     ],
                   ),
