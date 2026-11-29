@@ -31,6 +31,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     on<HomeNextChannelEvent>(homeNextChannelEvent);
     on<HomeShowChannelInfoEvent>(homeShowChannelInfoEvent);
     on<HomeSelectChannelEvent>(homeSelectChannelEvent);
+    on<HomeSelectChannelByNumberEvent>(_homeSelectChannelByNumberEvent);
     on<HomeChannelErrorEvent>(_homeChannelErrorEvent);
 
     videoController.onPlaybackError = (error) {
@@ -283,6 +284,42 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         categoryIndex: event.categoryIndex ?? currentState.categoryIndex,
         isPremiumError: false,
         errorMessage: null,
+      ),
+    );
+    _playChannel(targetChannel);
+  }
+
+  FutureOr<void> _homeSelectChannelByNumberEvent(
+    HomeSelectChannelByNumberEvent event,
+    Emitter<HomeState> emit,
+  ) async {
+    if (state is! HomeLoadedState) return;
+    final targetChannel = currentState.allChannels
+        .where((c) => c.number == event.number)
+        .firstOrNull;
+    if (targetChannel == null) return;
+
+    final inCurrentPlaylist = currentState.channels.any(
+      (c) => c.id == targetChannel.id,
+    );
+    final nextPlaylist =
+        inCurrentPlaylist ? currentState.channels : currentState.allChannels;
+    final nextCategoryIndex =
+        inCurrentPlaylist ? currentState.categoryIndex : 0;
+
+    settingsService.lastSeenChannelId = targetChannel.id;
+    if (settingsService.loadLastChannelListOnStart) {
+      settingsService.lastChannelListCategory = nextCategoryIndex;
+    }
+
+    emit(
+      currentState.copyWith(
+        currentChannel: targetChannel,
+        channels: nextPlaylist,
+        categoryIndex: nextCategoryIndex,
+        isPremiumError: false,
+        errorMessage: null,
+        showChannelInfo: true,
       ),
     );
     _playChannel(targetChannel);

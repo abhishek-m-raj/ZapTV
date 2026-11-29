@@ -8,7 +8,7 @@ import 'package:zaptv/core/services/talker_service.dart';
 
 /// Pure FFI manager for the JioTV-Go server.
 class JiotvGoProcessService {
-  static const String baseUrl = 'http://localhost:5050';
+  static const String baseUrl = 'http://127.0.0.1:5050';
 
   final JiotvGoFfi _ffi = JiotvGoFfi();
   Future<void>? _startFuture;

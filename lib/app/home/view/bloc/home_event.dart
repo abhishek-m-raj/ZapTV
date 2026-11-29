@@ -24,6 +24,11 @@ class HomeSelectChannelEvent extends HomeEvent {
   });
 }
 
+class HomeSelectChannelByNumberEvent extends HomeEvent {
+  final int number;
+  HomeSelectChannelByNumberEvent(this.number);
+}
+
 class HomeChannelErrorEvent extends HomeEvent {
   final String channelId;
   final bool isPremium;

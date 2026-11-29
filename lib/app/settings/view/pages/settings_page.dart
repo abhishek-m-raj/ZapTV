@@ -1,15 +1,25 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:zaptv/app/home/domain/entities/channel.dart';
 import 'package:zaptv/app/menu/view/widgets/jiotv_login_dialog.dart';
 import 'package:zaptv/core/config/locator.dart';
 import 'package:zaptv/core/services/jiotvgo_process_service.dart';
 import 'package:zaptv/core/services/settings_service.dart';
 import 'package:zaptv/core/theme/app_theme.dart';
+import 'package:zaptv/core/widgets/channel_number_dialer.dart';
 import 'package:zaptv/core/widgets/tv_focusable_button.dart';
 
 class SettingsPage extends StatefulWidget {
   final VoidCallback? onJioLoginSuccess;
+  final List<ChannelEntity> allChannels;
+  final ValueChanged<ChannelEntity>? onJumpToChannel;
 
-  const SettingsPage({super.key, this.onJioLoginSuccess});
+  const SettingsPage({
+    super.key,
+    this.onJioLoginSuccess,
+    this.allChannels = const [],
+    this.onJumpToChannel,
+  });
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -24,13 +34,35 @@ class _SettingsPageState extends State<SettingsPage> {
   bool _isJioLoggedIn = false;
   bool _checkingJio = true;
   int _selectedTabIndex = 0; // 0: Playback, 1: JioTV, 2: About
+  ChannelNumberController? _dialController;
 
   @override
   void initState() {
     super.initState();
     _loadLastSeenChannel = _settingsService.loadLastSeenChannelOnStart;
     _loadLastChannelList = _settingsService.loadLastChannelListOnStart;
+    if (widget.allChannels.isNotEmpty && widget.onJumpToChannel != null) {
+      _dialController = ChannelNumberController(
+        getChannels: () => widget.allChannels,
+        onChannelMatched: (channel) => widget.onJumpToChannel?.call(channel),
+      );
+      ServicesBinding.instance.keyboard.addHandler(_onKeyEvent);
+    }
     _checkJioStatus();
+  }
+
+  @override
+  void dispose() {
+    if (_dialController != null) {
+      ServicesBinding.instance.keyboard.removeHandler(_onKeyEvent);
+      _dialController!.dispose();
+    }
+    super.dispose();
+  }
+
+  bool _onKeyEvent(KeyEvent event) {
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return false;
+    return _dialController?.handleKeyEvent(event) ?? false;
   }
 
   Future<void> _checkJioStatus() async {
@@ -127,8 +159,10 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.black,
-      body: Row(
+      body: Stack(
         children: [
+          Row(
+            children: [
           // LEFT NAVIGATION RAIL
           Container(
             width: 270,
@@ -225,13 +259,17 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ),
 
-          // RIGHT CONTENT PANE
-          Expanded(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 150),
-              child: _buildSelectedTabContent(),
-            ),
+              // RIGHT CONTENT PANE
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 150),
+                  child: _buildSelectedTabContent(),
+                ),
+              ),
+            ],
           ),
+          if (_dialController != null)
+            ChannelNumberOsd(controller: _dialController!),
         ],
       ),
     );

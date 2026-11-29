@@ -6,12 +6,14 @@ class Sidebar extends StatelessWidget {
   final int selectedCategoryIndex;
   final ValueChanged<int> onCategorySelected;
   final VoidCallback onSettingsPressed;
+  final VoidCallback? onDialPressed;
 
   const Sidebar({
     super.key,
     required this.selectedCategoryIndex,
     required this.onCategorySelected,
     required this.onSettingsPressed,
+    this.onDialPressed,
   });
 
   @override
@@ -93,6 +95,15 @@ class Sidebar extends StatelessWidget {
           ),
 
           const Spacer(),
+
+          if (onDialPressed != null) ...[
+            _SidebarActionButton(
+              icon: Icons.dialpad_rounded,
+              label: "Dial Channel #",
+              onPressed: onDialPressed!,
+            ),
+            const SizedBox(height: 8),
+          ],
 
           // Settings
           _SidebarActionButton(

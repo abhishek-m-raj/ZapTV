@@ -12,6 +12,7 @@ import 'package:zaptv/core/services/zap_video_controller.dart';
 import 'package:zaptv/core/widgets/zap_video_view.dart';
 import 'package:zaptv/core/services/hive_db.dart';
 import 'package:zaptv/app/menu/view/widgets/jiotv_login_dialog.dart';
+import 'package:zaptv/core/widgets/channel_number_dialer.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -24,10 +25,20 @@ class _MyHomePageState extends State<HomePage> {
   late final HomeBloc bloc;
   late bool isMenuOpened;
   Timer? channelInfoTimer;
+  late final ChannelNumberController _dialController;
 
   @override
   void initState() {
     bloc = HomeBloc(videoController: ZapVideoController(), getChannels: loc());
+    _dialController = ChannelNumberController(
+      getChannels: () => bloc.state is HomeLoadedState
+          ? bloc.currentState.allChannels
+          : const [],
+      onChannelMatched: (channel) {
+        bloc.add(HomeSelectChannelByNumberEvent(channel.number));
+        showChannelInfo();
+      },
+    );
     bloc.add(HomeInitialEvent());
     showChannelInfo();
     ServicesBinding.instance.keyboard.addHandler(onKeyEvent);
@@ -37,6 +48,15 @@ class _MyHomePageState extends State<HomePage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkFirstTimeLogin();
     });
+  }
+
+  @override
+  void dispose() {
+    ServicesBinding.instance.keyboard.removeHandler(onKeyEvent);
+    channelInfoTimer?.cancel();
+    _dialController.dispose();
+    bloc.close();
+    super.dispose();
   }
 
   Future<void> _checkFirstTimeLogin() async {
@@ -73,8 +93,9 @@ class _MyHomePageState extends State<HomePage> {
 
     final LogicalKeyboardKey key = event.logicalKey;
     final bool isKeyUp = event is KeyUpEvent;
-    if (isKeyUp) return false;
     if (isMenuOpened) return false;
+    if (_dialController.handleKeyEvent(event)) return true;
+    if (isKeyUp) return false;
     if (key == LogicalKeyboardKey.arrowUp ||
         key == LogicalKeyboardKey.arrowRight) {
       bloc.add(HomeNextChannelEvent());
@@ -175,6 +196,7 @@ class _MyHomePageState extends State<HomePage> {
                     currentChannel: state.currentChannel,
                     isPremiumError: state.isPremiumError,
                   ),
+                ChannelNumberOsd(controller: _dialController),
               ],
             ),
           );

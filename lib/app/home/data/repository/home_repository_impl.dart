@@ -74,7 +74,11 @@ class HomeRepositoryImpl implements HomeRepository {
     final List<ChannelEntity> iptvEntities =
         iptvChannels.map((ch) => ch.toEntity()).toList();
 
-    final List<ChannelEntity> result = [...jioEntities, ...iptvEntities];
+    final List<ChannelEntity> combined = [...jioEntities, ...iptvEntities];
+    final List<ChannelEntity> result = [
+      for (int i = 0; i < combined.length; i++)
+        combined[i].copyWith(number: i + 1),
+    ];
 
     talker.info(
       '[Repository] Combined channel list ready. Total: ${result.length} (JioTV: ${jioEntities.length}, IPTV: ${iptvEntities.length})',

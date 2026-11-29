@@ -5,8 +5,8 @@ import 'package:zaptv/app/home/data/models/channel.dart';
 import 'package:zaptv/core/services/talker_service.dart';
 
 class JiotvGoRemoteDataSource {
-  static const String playlistUrl = "http://localhost:5050/playlist.m3u";
-  static const String jsonChannelsUrl = "http://localhost:5050/channels";
+  static const String playlistUrl = "http://127.0.0.1:5050/playlist.m3u";
+  static const String jsonChannelsUrl = "http://127.0.0.1:5050/channels";
 
   JiotvGoRemoteDataSource();
 
@@ -111,12 +111,12 @@ class JiotvGoRemoteDataSource {
     }
 
     final decoded = jsonDecode(res.body);
-    
+
     if (decoded is Map) {
       // The server returned an object instead of a list. This usually means an error (e.g. not logged in).
       throw Exception('Server returned error object: $decoded');
     }
-    
+
     final List<dynamic> jsonList = decoded as List<dynamic>;
     final List<Channel> data = [];
 
@@ -126,7 +126,7 @@ class JiotvGoRemoteDataSource {
       final name = item['name']?.toString().trim() ?? item['channel_name']?.toString().trim() ?? '';
       final logo = item['logo']?.toString() ?? item['logo_url']?.toString() ?? item['icon']?.toString() ?? '';
       final group = item['category']?.toString() ?? item['group']?.toString() ?? 'JioTV';
-      final streamUrl = 'http://localhost:5050/live/$id.m3u8';
+      final streamUrl = 'http://127.0.0.1:5050/live/$id.m3u8';
       final licenseType = item['license_type']?.toString() ?? item['drm_type']?.toString();
       final licenseKey = item['license_key']?.toString() ?? item['drm_key']?.toString();
 

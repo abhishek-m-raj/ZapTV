@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:zaptv/app/home/domain/entities/channel.dart';
 import 'package:zaptv/core/theme/app_theme.dart';
+import 'package:zaptv/core/widgets/channel_number_dialer.dart';
 
 class ChannelInfo extends StatelessWidget {
   final ChannelEntity currentChannel;
@@ -109,29 +110,47 @@ class ChannelInfo extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.end,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (currentChannel.group.isNotEmpty) ...[
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.richMahogany,
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(
-                          color: AppColors.claySoil.withValues(alpha: 0.5),
-                          width: 1,
-                        ),
-                      ),
-                      child: Text(
-                        currentChannel.group.toUpperCase(),
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
-                          color: AppColors.almondSilk,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
+                  if (currentChannel.number > 0 || currentChannel.group.isNotEmpty) ...[
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (currentChannel.number > 0) ...[
+                          ChannelNumberBadge(
+                            number: currentChannel.number,
+                            fontSize: 13,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 4,
+                            ),
+                          ),
+                          if (currentChannel.group.isNotEmpty)
+                            const SizedBox(width: 8),
+                        ],
+                        if (currentChannel.group.isNotEmpty)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.richMahogany,
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(
+                                color: AppColors.claySoil.withValues(alpha: 0.5),
+                                width: 1,
+                              ),
+                            ),
+                            child: Text(
+                              currentChannel.group.toUpperCase(),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                                color: AppColors.almondSilk,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                     const SizedBox(height: 8),
                   ],

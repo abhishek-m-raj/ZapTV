@@ -10,9 +10,7 @@ import 'package:zaptv/app/settings/view/pages/settings_page.dart';
 import 'package:zaptv/core/config/locator.dart';
 import 'package:zaptv/core/services/hive_db.dart';
 import 'package:zaptv/core/theme/app_theme.dart';
-import 'package:zaptv/core/services/jiotvgo_process_service.dart';
-import 'package:zaptv/core/services/upgrader/export.dart';
-import 'package:zaptv/core/widgets/tv_focusable_button.dart';
+import 'package:zaptv/core/widgets/channel_number_dialer.dart';
 
 class MenuPage extends StatefulWidget {
   final ChannelEntity currentChannel;
@@ -59,6 +57,8 @@ class _MenuPageState extends State<MenuPage> {
 
   // Managed FocusNodes for Grid channel tiles
   final Map<String, FocusNode> _tileFocusNodes = {};
+  late final ChannelNumberController _dialController;
+  final GlobalKey _gridContainerKey = GlobalKey();
 
   @override
   void initState() {
@@ -75,6 +75,12 @@ class _MenuPageState extends State<MenuPage> {
         .toList();
     _updateDisplayedChannels();
 
+    _dialController = ChannelNumberController(
+      getChannels: () => _allChannels,
+      onChannelMatched: _jumpToChannel,
+    );
+    ServicesBinding.instance.keyboard.addHandler(_onKeyEvent);
+
     final hasCurrent = _displayedChannels.any((c) => c.id == currentChannel.id);
     _focusedChannelNotifier = ValueNotifier<ChannelEntity?>(
       hasCurrent
@@ -87,6 +93,8 @@ class _MenuPageState extends State<MenuPage> {
 
   @override
   void dispose() {
+    ServicesBinding.instance.keyboard.removeHandler(_onKeyEvent);
+    _dialController.dispose();
     _scrollController.dispose();
     _focusedChannelNotifier.dispose();
     for (final node in _tileFocusNodes.values) {
@@ -94,6 +102,58 @@ class _MenuPageState extends State<MenuPage> {
     }
     _tileFocusNodes.clear();
     super.dispose();
+  }
+
+  bool _onKeyEvent(KeyEvent event) {
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return false;
+    return _dialController.handleKeyEvent(event);
+  }
+
+  void _jumpToChannel(ChannelEntity target) {
+    setState(() {
+      if (!_displayedChannels.any((c) => c.id == target.id)) {
+        _selectedCategoryIndex = 0;
+        _updateDisplayedChannels();
+      }
+      currentChannel = target;
+      _focusedChannelNotifier.value = target;
+    });
+    widget.onChannelSelected(target, _displayedChannels, _selectedCategoryIndex);
+
+    final targetIndex = _displayedChannels.indexWhere((c) => c.id == target.id);
+    if (targetIndex < 0) return;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_scrollController.hasClients) {
+        final box =
+            _gridContainerKey.currentContext?.findRenderObject() as RenderBox?;
+        final gridWidth = box?.size.width ?? 800.0;
+        final usableWidth = (gridWidth - 48.0 - 48.0).clamp(200.0, 4000.0);
+        final tileWidth = usableWidth / 4.0;
+        final tileHeight = tileWidth / (16.0 / 9.5);
+        final rowHeight = tileHeight + 16.0;
+        final targetOffset = ((targetIndex ~/ 4) * rowHeight).clamp(
+          0.0,
+          _scrollController.position.maxScrollExtent,
+        );
+        _scrollController.jumpTo(targetOffset);
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _getTileFocusNode(target.id).requestFocus();
+      });
+    });
+  }
+
+  Future<void> _openDialPadDialog() async {
+    final chosen = await showDialog<ChannelEntity>(
+      context: context,
+      builder: (context) => ChannelDialPadDialog(allChannels: _allChannels),
+    );
+    if (chosen != null && mounted) {
+      _jumpToChannel(chosen);
+    }
   }
 
   FocusNode _getTileFocusNode(String channelId) {
@@ -192,25 +252,33 @@ class _MenuPageState extends State<MenuPage> {
       },
       child: Scaffold(
         backgroundColor: AppColors.black,
-        body: Row(
+        body: Stack(
           children: [
-            // SIDEBAR
-            Sidebar(
-              selectedCategoryIndex: _selectedCategoryIndex,
-              onCategorySelected: _onCategorySelect,
-              onSettingsPressed: () async {
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => SettingsPage(
-                      onJioLoginSuccess: () {
-                        widget.onJioLoginSuccess?.call();
-                      },
-                    ),
-                  ),
-                );
-              },
-            ),
+            Row(
+              children: [
+                // SIDEBAR
+                Sidebar(
+                  selectedCategoryIndex: _selectedCategoryIndex,
+                  onCategorySelected: _onCategorySelect,
+                  onDialPressed: _openDialPadDialog,
+                  onSettingsPressed: () async {
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => SettingsPage(
+                          allChannels: _allChannels,
+                          onJumpToChannel: (channel) {
+                            Navigator.of(context).pop();
+                            _jumpToChannel(channel);
+                          },
+                          onJioLoginSuccess: () {
+                            widget.onJioLoginSuccess?.call();
+                          },
+                        ),
+                      ),
+                    );
+                  },
+                ),
 
             // MAIN CONTENT (TOP CHANNEL PREVIEW & CHANNEL GRID)
             Expanded(
@@ -262,6 +330,17 @@ class _MenuPageState extends State<MenuPage> {
                                   const SizedBox(height: 12),
                                   Row(
                                     children: [
+                                      if (activeChannel.number > 0) ...[
+                                        ChannelNumberBadge(
+                                          number: activeChannel.number,
+                                          fontSize: 12,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 4,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                      ],
                                       Container(
                                         padding: const EdgeInsets.symmetric(
                                           horizontal: 10,
@@ -426,6 +505,7 @@ class _MenuPageState extends State<MenuPage> {
 
                   // GRID OF CHANNELS
                   Expanded(
+                    key: _gridContainerKey,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 24.0),
                       child: displayed.isEmpty
@@ -507,6 +587,9 @@ class _MenuPageState extends State<MenuPage> {
                 ],
               ),
             ),
+              ],
+            ),
+            ChannelNumberOsd(controller: _dialController),
           ],
         ),
       ),
@@ -794,6 +877,13 @@ class _ChannelGridTileState extends State<ChannelGridTile> {
                     ],
                   ),
                 ),
+                // Channel Number Indicator
+                if (widget.channel.number > 0)
+                  Positioned(
+                    top: 8,
+                    left: 8,
+                    child: ChannelNumberBadge(number: widget.channel.number),
+                  ),
                 // Playing Indicator
                 if (widget.isPlaying)
                   Positioned(

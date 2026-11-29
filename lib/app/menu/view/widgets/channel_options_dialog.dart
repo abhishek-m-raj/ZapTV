@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:zaptv/app/home/domain/entities/channel.dart';
 import 'package:zaptv/core/theme/app_theme.dart';
+import 'package:zaptv/core/widgets/channel_number_dialer.dart';
 import 'package:zaptv/core/widgets/tv_focusable_button.dart';
 
 class ChannelOptionsDialog extends StatefulWidget {
@@ -177,6 +178,17 @@ class _ChannelOptionsDialogState extends State<ChannelOptionsDialog> {
                           const SizedBox(height: 6),
                           Row(
                             children: [
+                              if (widget.channel.number > 0) ...[
+                                ChannelNumberBadge(
+                                  number: widget.channel.number,
+                                  fontSize: 11,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                              ],
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 6,
