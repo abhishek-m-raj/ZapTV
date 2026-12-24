@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:custom_tv_text_field/custom_tv_text_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:zaptv/app/home/domain/entities/channel.dart';
@@ -55,6 +56,14 @@ class _MenuPageState extends State<MenuPage> {
   // Scroll controller to safely reset/manage grid viewport
   final ScrollController _scrollController = ScrollController();
 
+  // Search box state
+  final TextEditingController _searchController = TextEditingController();
+  final GlobalKey<CustomTVTextFieldState> _searchFieldKey =
+      GlobalKey<CustomTVTextFieldState>();
+  final FocusNode _searchFocusNode = FocusNode(debugLabel: 'ChannelSearch');
+  bool _isSearchFocused = false;
+  String _searchQuery = '';
+
   // Managed FocusNodes for Grid channel tiles
   final Map<String, FocusNode> _tileFocusNodes = {};
   late final ChannelNumberController _dialController;
@@ -74,6 +83,10 @@ class _MenuPageState extends State<MenuPage> {
         .where((c) => !c.id.endsWith('-jiotv'))
         .toList();
     _updateDisplayedChannels();
+
+    _searchFocusNode.addListener(_handleSearchFocusChange);
+    _searchFocusNode.onKeyEvent = _handleSearchKeyEvent;
+    _searchController.addListener(_handleSearchChanged);
 
     _dialController = ChannelNumberController(
       getChannels: () => _allChannels,
@@ -95,6 +108,10 @@ class _MenuPageState extends State<MenuPage> {
   void dispose() {
     ServicesBinding.instance.keyboard.removeHandler(_onKeyEvent);
     _dialController.dispose();
+    _searchFocusNode.removeListener(_handleSearchFocusChange);
+    _searchController.removeListener(_handleSearchChanged);
+    _searchFocusNode.dispose();
+    _searchController.dispose();
     _scrollController.dispose();
     _focusedChannelNotifier.dispose();
     for (final node in _tileFocusNodes.values) {
@@ -104,8 +121,110 @@ class _MenuPageState extends State<MenuPage> {
     super.dispose();
   }
 
+  void _handleSearchFocusChange() {
+    final hasFocus = _searchFocusNode.hasFocus;
+    if (mounted && _isSearchFocused != hasFocus) {
+      setState(() {
+        _isSearchFocused = hasFocus;
+      });
+    }
+  }
+
+  void _handleSearchChanged() {
+    final nextQuery = _searchController.text;
+    if (nextQuery == _searchQuery) return;
+    setState(() {
+      _searchQuery = nextQuery;
+      _updateDisplayedChannels();
+      if (_displayedChannels.isNotEmpty) {
+        final currentFocused = _focusedChannelNotifier.value;
+        final hasFocused =
+            currentFocused != null &&
+            _displayedChannels.any((c) => c.id == currentFocused.id);
+        if (!hasFocused) {
+          _focusedChannelNotifier.value = _displayedChannels.first;
+        }
+      } else {
+        _focusedChannelNotifier.value = null;
+      }
+    });
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(0);
+    }
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+  }
+
+  KeyEventResult _handleSearchKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+
+    final key = event.logicalKey;
+
+    if (key == LogicalKeyboardKey.arrowDown) {
+      if (_displayedChannels.isNotEmpty) {
+        _getTileFocusNode(_displayedChannels.first.id).requestFocus();
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    }
+
+    if (event is KeyDownEvent &&
+        (key == LogicalKeyboardKey.select ||
+            key == LogicalKeyboardKey.enter ||
+            key == LogicalKeyboardKey.numpadEnter ||
+            key == LogicalKeyboardKey.gameButtonA)) {
+      _searchFieldKey.currentState?.toggleKeyboard();
+      return KeyEventResult.handled;
+    }
+
+    if (key == LogicalKeyboardKey.backspace || key == LogicalKeyboardKey.delete) {
+      final text = _searchController.text;
+      if (text.isNotEmpty) {
+        final nextText = text.substring(0, text.length - 1);
+        _searchController.value = TextEditingValue(
+          text: nextText,
+          selection: TextSelection.collapsed(offset: nextText.length),
+        );
+      }
+      return KeyEventResult.handled;
+    }
+
+    if (event is KeyDownEvent && key == LogicalKeyboardKey.escape) {
+      if (_searchController.text.isNotEmpty) {
+        _clearSearch();
+        return KeyEventResult.handled;
+      }
+      if (_displayedChannels.isNotEmpty) {
+        _getTileFocusNode(_displayedChannels.first.id).requestFocus();
+        return KeyEventResult.handled;
+      }
+      _searchFocusNode.unfocus();
+      return KeyEventResult.handled;
+    }
+
+    final char = event.character;
+    if (char != null && char.length == 1) {
+      final code = char.codeUnitAt(0);
+      if (code >= 32 && code != 127) {
+        final nextText = _searchController.text + char;
+        _searchController.value = TextEditingValue(
+          text: nextText,
+          selection: TextSelection.collapsed(offset: nextText.length),
+        );
+        return KeyEventResult.handled;
+      }
+    }
+
+    return KeyEventResult.ignored;
+  }
+
   bool _onKeyEvent(KeyEvent event) {
     if (!mounted || ModalRoute.of(context)?.isCurrent != true) return false;
+    if (_searchFocusNode.hasFocus) return false;
     return _dialController.handleKeyEvent(event);
   }
 
@@ -113,6 +232,8 @@ class _MenuPageState extends State<MenuPage> {
     setState(() {
       if (!_displayedChannels.any((c) => c.id == target.id)) {
         _selectedCategoryIndex = 0;
+        _searchQuery = '';
+        _searchController.clear();
         _updateDisplayedChannels();
       }
       currentChannel = target;
@@ -164,16 +285,26 @@ class _MenuPageState extends State<MenuPage> {
   }
 
   void _updateDisplayedChannels() {
+    List<ChannelEntity> baseList;
     if (_selectedCategoryIndex == 1) {
-      _displayedChannels = widget.channels
-          .where((c) => _isFavorite(c))
-          .toList();
+      baseList = widget.channels.where((c) => _isFavorite(c)).toList();
     } else if (_selectedCategoryIndex == 2) {
-      _displayedChannels = _jioChannels;
+      baseList = _jioChannels;
     } else if (_selectedCategoryIndex == 3) {
-      _displayedChannels = _iptvChannels;
+      baseList = _iptvChannels;
     } else {
-      _displayedChannels = _allChannels;
+      baseList = _allChannels;
+    }
+
+    final query = _searchQuery.trim().toLowerCase();
+    if (query.isEmpty) {
+      _displayedChannels = baseList;
+    } else {
+      _displayedChannels = baseList.where((c) {
+        return c.name.toLowerCase().contains(query) ||
+            c.group.toLowerCase().contains(query) ||
+            (c.number > 0 && c.number.toString().contains(query));
+      }).toList();
     }
   }
 
@@ -503,6 +634,121 @@ class _MenuPageState extends State<MenuPage> {
                     },
                   ),
 
+                  // CHANNEL SEARCH BOX
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24.0, 14.0, 24.0, 14.0),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Focus(
+                            focusNode: _searchFocusNode,
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 160),
+                              curve: Curves.easeOutCubic,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(12),
+                                boxShadow: _isSearchFocused
+                                    ? [
+                                        BoxShadow(
+                                          color: AppColors.lightBronze
+                                              .withValues(alpha: 0.25),
+                                          blurRadius: 12,
+                                          spreadRadius: 1,
+                                        ),
+                                      ]
+                                    : null,
+                              ),
+                              child: ExcludeFocus(
+                                child: CustomTVTextField(
+                                  key: _searchFieldKey,
+                                  controller: _searchController,
+                                  isFocused: _isSearchFocused,
+                                  hint:
+                                      'Search channels by name, group, or number...',
+                                  keyboardType: KeyboardType.alphabetic,
+                                  textFieldType: TextFieldType.other,
+                                  backgroundColor: _isSearchFocused
+                                      ? const Color(0xFF141622)
+                                      : const Color(0xFF0C0E14),
+                                  borderColor: const Color(0xFF1E212D),
+                                  focusedBorderColor: AppColors.lightBronze,
+                                  borderRadius: 12,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 12,
+                                  ),
+                                  textStyle: const TextStyle(
+                                    color: AppColors.almondSilk,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                  hintStyle: TextStyle(
+                                    color: AppColors.almondSilk.withValues(
+                                      alpha: 0.4,
+                                    ),
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w400,
+                                  ),
+                                  prefixIcon: Padding(
+                                    padding: const EdgeInsets.only(
+                                      left: 14,
+                                      right: 10,
+                                    ),
+                                    child: Icon(
+                                      Icons.search_rounded,
+                                      size: 20,
+                                      color: _isSearchFocused
+                                          ? AppColors.lightBronze
+                                          : AppColors.lightBronze.withValues(
+                                              alpha: 0.7,
+                                            ),
+                                    ),
+                                  ),
+                                  onFieldSubmitted: (_) {
+                                    if (_displayedChannels.isNotEmpty) {
+                                      _getTileFocusNode(
+                                        _displayedChannels.first.id,
+                                      ).requestFocus();
+                                    }
+                                  },
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (_searchQuery.trim().isNotEmpty) ...[
+                          const SizedBox(width: 10),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF10121A),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: const Color(0xFF1E212D),
+                                width: 1,
+                              ),
+                            ),
+                            child: Text(
+                              '${displayed.length}',
+                              style: const TextStyle(
+                                color: AppColors.lightBronze,
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ],
+                        if (_searchQuery.isNotEmpty) ...[
+                          const SizedBox(width: 8),
+                          _SearchClearButton(onPressed: _clearSearch),
+                        ],
+                      ],
+                    ),
+                  ),
+
                   // GRID OF CHANNELS
                   Expanded(
                     key: _gridContainerKey,
@@ -521,9 +767,11 @@ class _MenuPageState extends State<MenuPage> {
                                     ),
                                   ),
                                   const SizedBox(height: 12),
-                                  const Text(
-                                    "No channels found in this category",
-                                    style: TextStyle(
+                                  Text(
+                                    _searchQuery.trim().isNotEmpty
+                                        ? 'No channels found for "${_searchQuery.trim()}"'
+                                        : 'No channels found in this category',
+                                    style: const TextStyle(
                                       color: AppColors.lightBronze,
                                       fontSize: 16,
                                       fontWeight: FontWeight.w500,
@@ -549,11 +797,12 @@ class _MenuPageState extends State<MenuPage> {
                                 final node = _getTileFocusNode(channel.id);
 
                                 final isAutofocus =
-                                    channel.id == currentChannel.id ||
-                                    (index == 0 &&
-                                        !displayed.any(
-                                          (c) => c.id == currentChannel.id,
-                                        ));
+                                    !_isSearchFocused &&
+                                    (channel.id == currentChannel.id ||
+                                        (index == 0 &&
+                                            !displayed.any(
+                                              (c) => c.id == currentChannel.id,
+                                            )));
 
                                 return ChannelGridTile(
                                   key: ValueKey(channel.id),
@@ -926,6 +1175,68 @@ class _ChannelGridTileState extends State<ChannelGridTile> {
                   ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SearchClearButton extends StatefulWidget {
+  final VoidCallback onPressed;
+
+  const _SearchClearButton({required this.onPressed});
+
+  @override
+  State<_SearchClearButton> createState() => _SearchClearButtonState();
+}
+
+class _SearchClearButtonState extends State<_SearchClearButton> {
+  bool _isFocused = false;
+
+  bool _isSelectKey(LogicalKeyboardKey key) {
+    return key == LogicalKeyboardKey.select ||
+        key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter ||
+        key == LogicalKeyboardKey.space ||
+        key == LogicalKeyboardKey.gameButtonA;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Focus(
+      onFocusChange: (focused) {
+        if (mounted && _isFocused != focused) {
+          setState(() => _isFocused = focused);
+        }
+      },
+      onKeyEvent: (node, event) {
+        if (event is KeyDownEvent && _isSelectKey(event.logicalKey)) {
+          widget.onPressed();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: GestureDetector(
+        onTap: widget.onPressed,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: _isFocused ? AppColors.lightBronze : const Color(0xFF10121A),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: _isFocused
+                  ? AppColors.almondSilk
+                  : const Color(0xFF1E212D),
+              width: _isFocused ? 2.0 : 1.0,
+            ),
+          ),
+          child: Icon(
+            Icons.close_rounded,
+            size: 18,
+            color: _isFocused ? AppColors.black : AppColors.almondSilk,
           ),
         ),
       ),
