@@ -1,6 +1,6 @@
 import 'package:zaptv/app/home/domain/entities/channel.dart';
 
-class Channel{
+class Channel {
   final String id;
   final String name;
   final String image;
@@ -18,6 +18,28 @@ class Channel{
     this.licenseType,
     this.licenseKey,
   });
+
+  factory Channel.fromJson(Map<String, dynamic> json) {
+    return Channel(
+      id: json['id']?.toString() ?? '',
+      name: json['name']?.toString() ?? '',
+      image: json['image']?.toString() ?? '',
+      group: json['group']?.toString() ?? 'JioTV',
+      streamUrl: json['streamUrl']?.toString() ?? '',
+      licenseType: json['licenseType']?.toString(),
+      licenseKey: json['licenseKey']?.toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'image': image,
+    'group': group,
+    'streamUrl': streamUrl,
+    if (licenseType != null) 'licenseType': licenseType,
+    if (licenseKey != null) 'licenseKey': licenseKey,
+  };
 
   ChannelEntity toEntity() {
     return ChannelEntity(

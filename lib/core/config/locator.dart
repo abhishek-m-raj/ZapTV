@@ -42,7 +42,7 @@ Future<void> setupLocator() async {
   unawaited(jiotvService.initAndStart());
 
   loc.registerFactory(() => IptvorgRemoteDataSource());
-  loc.registerFactory(() => JiotvGoRemoteDataSource());
+  loc.registerLazySingleton(() => JiotvGoRemoteDataSource());
   loc.registerFactory<HomeRepository>(
     () => HomeRepositoryImpl(
       iptvRemoteDataSource: loc(),

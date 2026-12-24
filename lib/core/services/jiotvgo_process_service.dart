@@ -3,12 +3,16 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
+import 'package:zaptv/core/config/locator.dart';
 import 'package:zaptv/core/ffi/jiotv_go_ffi.dart';
+import 'package:zaptv/core/services/hive_db.dart';
 import 'package:zaptv/core/services/talker_service.dart';
 
 /// Pure FFI manager for the JioTV-Go server.
 class JiotvGoProcessService {
-  static const String baseUrl = 'http://127.0.0.1:5050';
+  static const String _host = '127.0.0.1';
+  static const int _port = 5050;
+  static const String baseUrl = 'http://$_host:$_port';
 
   final JiotvGoFfi _ffi = JiotvGoFfi();
   Future<void>? _startFuture;
@@ -26,8 +30,13 @@ class JiotvGoProcessService {
 
   Future<void> _doInitAndStart() async {
     try {
-      if (await isServerRunning()) {
+      if (_ffi.isRunning && await isServerRunning()) {
         talker.info('[JioTV FFI] Server is already running on $baseUrl');
+        return;
+      }
+
+      if (!_ffi.isLoaded && await isServerRunning()) {
+        talker.info('[JioTV FFI] External server is already running on $baseUrl');
         return;
       }
 
@@ -39,7 +48,7 @@ class JiotvGoProcessService {
 
       final dataDir = await _getDataDir();
       talker.info('[JioTV FFI] Starting JioTV-Go server with dataDir=$dataDir');
-      final result = _ffi.startServer(port: '5050', dataDir: dataDir);
+      final result = _ffi.startServer(port: '$_port', dataDir: dataDir);
       if (result == 0) {
         talker.info(
           '[JioTV FFI] Server started successfully, waiting for it to become ready...',
@@ -56,29 +65,45 @@ class JiotvGoProcessService {
 
   /// Ensure the server is running. If not, start it and wait for it to be ready.
   Future<void> ensureRunning() async {
-    if (await isServerRunning()) return;
+    if (_startFuture != null) {
+      await _startFuture;
+      if (await isServerRunning()) return;
+    }
+    if (_ffi.isRunning && await isServerRunning()) return;
     await initAndStart();
   }
 
-  /// Poll until the server responds or timeout after ~10 seconds.
+  /// Poll with fast initial checks and gradual backoff up to ~10 seconds.
   Future<void> _waitForServerReady() async {
-    for (int i = 0; i < 10; i++) {
-      await Future.delayed(const Duration(seconds: 1));
+    final stopwatch = Stopwatch()..start();
+    const maxWait = Duration(seconds: 10);
+    int delayMs = 50;
+
+    while (stopwatch.elapsed < maxWait) {
       if (await isServerRunning()) {
-        talker.info('[JioTV FFI] Server is ready after ${i + 1}s');
+        talker.info(
+          '[JioTV FFI] Server is ready after ${stopwatch.elapsedMilliseconds}ms',
+        );
         return;
+      }
+      await Future.delayed(Duration(milliseconds: delayMs));
+      if (delayMs < 250) {
+        delayMs = (delayMs * 2).clamp(50, 250);
       }
     }
     talker.warning('[JioTV FFI] Server did not become ready within 10s');
   }
 
-  /// Returns true if the JioTV-Go HTTP server is reachable.
+  /// Returns true if the JioTV-Go server port is accepting TCP connections.
   Future<bool> isServerRunning() async {
     try {
-      final response = await http
-          .get(Uri.parse(baseUrl))
-          .timeout(const Duration(seconds: 2));
-      return response.statusCode < 500;
+      final socket = await Socket.connect(
+        _host,
+        _port,
+        timeout: const Duration(milliseconds: 300),
+      );
+      socket.destroy();
+      return true;
     } catch (_) {
       return false;
     }
@@ -298,6 +323,12 @@ class JiotvGoProcessService {
       } catch (e, st) {
         talker.error('[ProcessService] Fallback logout cleanup error', e, st);
       }
+    }
+
+    try {
+      await loc<HiveDb>().clearCachedJioChannels();
+    } catch (e, st) {
+      talker.error('[ProcessService] Failed to clear cached JioTV channels', e, st);
     }
   }
 

@@ -13,4 +13,8 @@ class GetChannels {
   Future<Either<Failure, List<ChannelEntity>>> execute() async {
     return await homeRepository.getChannels();
   }
+
+  List<ChannelEntity> getCached() {
+    return homeRepository.getCachedChannels();
+  }
 }

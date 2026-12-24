@@ -1,3 +1,4 @@
+import 'dart:isolate';
 import 'package:http/http.dart' as http;
 import 'package:m3u_nullsafe/m3u_nullsafe.dart';
 import 'package:zaptv/app/home/data/models/channel.dart';
@@ -10,9 +11,9 @@ class IptvorgRemoteDataSource {
     talker.info('[IPTV-Org] Fetching channel list...');
 
     try {
-      final http.Response res = await http.get(
-        Uri.parse("https://iptv-org.github.io/iptv/languages/mal.m3u"),
-      ).timeout(const Duration(seconds: 10));
+      final http.Response res = await http
+          .get(Uri.parse("https://iptv-org.github.io/iptv/languages/mal.m3u"))
+          .timeout(const Duration(seconds: 10));
 
       talker.info(
         '[IPTV-Org] Response status: ${res.statusCode}, length: ${res.body.length}',
@@ -23,28 +24,7 @@ class IptvorgRemoteDataSource {
         return [];
       }
 
-      final List<M3uGenericEntry> playlist =
-          await M3uParser.parse(_sanitizeM3U(res.body));
-      final List<Channel> data = [];
-
-      for (final i in playlist) {
-        final title = i.title.trim();
-        final link = i.link.trim();
-        final tvgId = i.attributes["tvg-id"]?.trim() ?? "";
-
-        // Skip blank channel names, header comments, or empty stream links
-        if (title.isEmpty || link.isEmpty || title.startsWith('#')) continue;
-
-        data.add(
-          Channel(
-            id: tvgId.isNotEmpty ? tvgId : title,
-            name: title,
-            image: i.attributes["tvg-logo"] ?? "",
-            group: i.attributes["group-title"] ?? "IPTV",
-            streamUrl: link,
-          ),
-        );
-      }
+      final data = await Isolate.run(() => _parseIptvM3u(res.body));
 
       talker.info(
         '[IPTV-Org] Successfully loaded ${data.length} channels',
@@ -56,32 +36,59 @@ class IptvorgRemoteDataSource {
       return [];
     }
   }
+}
 
-  String _sanitizeM3U(String rawM3u) {
-    final lines = rawM3u.split('\n');
-    final buffer = StringBuffer();
+Future<List<Channel>> _parseIptvM3u(String rawM3u) async {
+  final List<M3uGenericEntry> playlist = await M3uParser.parse(
+    _sanitizeIptvM3u(rawM3u),
+  );
+  final List<Channel> data = [];
 
-    bool skipBlock = false;
-    for (int i = 0; i < lines.length; i++) {
-      final line = lines[i].trim();
+  for (final i in playlist) {
+    final title = i.title.trim();
+    final link = i.link.trim();
+    final tvgId = i.attributes["tvg-id"]?.trim() ?? "";
 
-      if (line.startsWith('#EXTINF')) {
-        skipBlock = false;
-      }
+    // Skip blank channel names, header comments, or empty stream links
+    if (title.isEmpty || link.isEmpty || title.startsWith('#')) continue;
 
-      if (line.startsWith('#EXTVLCOPT')) {
-        skipBlock = true;
-      }
+    data.add(
+      Channel(
+        id: tvgId.isNotEmpty ? tvgId : title,
+        name: title,
+        image: i.attributes["tvg-logo"] ?? "",
+        group: i.attributes["group-title"] ?? "IPTV",
+        streamUrl: link,
+      ),
+    );
+  }
+  return data;
+}
 
-      if (line.startsWith('http') && skipBlock) {
-        continue;
-      }
+String _sanitizeIptvM3u(String rawM3u) {
+  final lines = rawM3u.split('\n');
+  final buffer = StringBuffer();
 
-      if (!skipBlock && line.isNotEmpty) {
-        buffer.writeln(line);
-      }
+  bool skipBlock = false;
+  for (int i = 0; i < lines.length; i++) {
+    final line = lines[i].trim();
+
+    if (line.startsWith('#EXTINF')) {
+      skipBlock = false;
     }
 
-    return buffer.toString();
+    if (line.startsWith('#EXTVLCOPT')) {
+      skipBlock = true;
+    }
+
+    if (line.startsWith('http') && skipBlock) {
+      continue;
+    }
+
+    if (!skipBlock && line.isNotEmpty) {
+      buffer.writeln(line);
+    }
   }
+
+  return buffer.toString();
 }

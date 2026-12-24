@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'package:bloc/bloc.dart';
-import 'package:http/http.dart' as http;
 import 'package:zaptv/app/home/domain/entities/channel.dart';
 import 'package:zaptv/app/home/domain/usecase/get_channels.dart';
 import 'package:zaptv/core/config/locator.dart';
 import 'package:zaptv/core/services/hive_db.dart';
+import 'package:zaptv/core/services/jiotvgo_process_service.dart';
 import 'package:zaptv/core/services/settings_service.dart';
 import 'package:zaptv/core/services/talker_service.dart';
 import 'package:zaptv/core/services/zap_video_controller.dart';
@@ -16,15 +16,17 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   final GetChannels getChannels;
   final SettingsService settingsService;
   final HiveDb hiveDb;
-  int _streamCheckCounter = 0;
+  final JiotvGoProcessService? _jioService;
 
   HomeBloc({
     required this.videoController,
     required this.getChannels,
     SettingsService? settingsService,
     HiveDb? hiveDb,
+    JiotvGoProcessService? jioService,
   }) : settingsService = settingsService ?? loc<SettingsService>(),
        hiveDb = hiveDb ?? loc<HiveDb>(),
+       _jioService = jioService,
        super(HomeInitial()) {
     on<HomeInitialEvent>(homeInitialEvent);
     on<HomePreviousChannelEvent>(homePreviousChannelEvent);
@@ -74,48 +76,79 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         licenseKey: channel.licenseKey,
       );
     } catch (_) {}
-
-    _checkChannelStream(channel);
   }
 
-  Future<void> _checkChannelStream(ChannelEntity channel) async {
-    final isJioChannel =
-        channel.id.endsWith('-jiotv') ||
-        channel.streamUrl.contains('5050') ||
-        channel.streamUrl.contains('/live/');
+  (int, List<ChannelEntity>, ChannelEntity) _resolveInitialSelection(
+    List<ChannelEntity> allChannels, {
+    int? preferredCategoryIndex,
+    String? preferredChannelId,
+  }) {
+    int categoryIndex = preferredCategoryIndex ?? 0;
+    List<ChannelEntity> activePlaylist = allChannels;
 
-    if (!isJioChannel) return;
-
-    final currentCheckId = ++_streamCheckCounter;
-
-    try {
-      final response = await http
-          .get(Uri.parse(channel.streamUrl))
-          .timeout(const Duration(seconds: 4));
-
-      if (currentCheckId != _streamCheckCounter) return;
-      if (state is! HomeLoadedState ||
-          currentState.currentChannel.id != channel.id) {
-        return;
+    final shouldApplyCategory =
+        preferredCategoryIndex != null ||
+        settingsService.loadLastChannelListOnStart;
+    if (shouldApplyCategory) {
+      final savedCategory =
+          preferredCategoryIndex ?? settingsService.lastChannelListCategory;
+      if (savedCategory >= 0 && savedCategory <= 3) {
+        categoryIndex = savedCategory;
+        if (categoryIndex == 1) {
+          final favs = allChannels
+              .where((c) => hiveDb.getData(c.id, 'fav') == true)
+              .toList();
+          if (favs.isNotEmpty) {
+            activePlaylist = favs;
+          } else {
+            categoryIndex = 0;
+          }
+        } else if (categoryIndex == 2) {
+          final jios = allChannels
+              .where((c) => c.id.endsWith('-jiotv'))
+              .toList();
+          if (jios.isNotEmpty) {
+            activePlaylist = jios;
+          } else {
+            categoryIndex = 0;
+          }
+        } else if (categoryIndex == 3) {
+          final iptvs = allChannels
+              .where((c) => !c.id.endsWith('-jiotv'))
+              .toList();
+          if (iptvs.isNotEmpty) {
+            activePlaylist = iptvs;
+          } else {
+            categoryIndex = 0;
+          }
+        }
       }
-
-      if (response.statusCode == 500) {
-        talker.warning(
-          '[JioTV] Channel ${channel.name} (${channel.id}) returned HTTP 500 (Premium required)',
-        );
-        await videoController.stop();
-        add(
-          HomeChannelErrorEvent(
-            channelId: channel.id,
-            isPremium: true,
-            message:
-                'This channel requires a Jio premium subscription (Error 500)',
-          ),
-        );
-      }
-    } catch (e) {
-      talker.debug('[JioTV] Channel stream probe: $e');
     }
+
+    ChannelEntity initialChannel = activePlaylist.first;
+    final targetId =
+        preferredChannelId ??
+        (settingsService.loadLastSeenChannelOnStart
+            ? settingsService.lastSeenChannelId
+            : null);
+
+    if (targetId != null && targetId.isNotEmpty) {
+      final inPlaylist = activePlaylist
+          .where((c) => c.id == targetId)
+          .firstOrNull;
+      if (inPlaylist != null) {
+        initialChannel = inPlaylist;
+      } else {
+        final inAll = allChannels.where((c) => c.id == targetId).firstOrNull;
+        if (inAll != null) {
+          initialChannel = inAll;
+          activePlaylist = allChannels;
+          categoryIndex = 0;
+        }
+      }
+    }
+
+    return (categoryIndex, activePlaylist, initialChannel);
   }
 
   void _homeChannelErrorEvent(
@@ -138,64 +171,85 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     HomeInitialEvent event,
     Emitter<HomeState> emit,
   ) async {
+    // Emit cached JioTV channels immediately on cold start for instant startup.
+    bool showedCache = false;
+    if (event.useCache && state is HomeInitial) {
+      final cached = getChannels.getCached();
+      if (cached.isNotEmpty) {
+        final (categoryIndex, activePlaylist, initialChannel) =
+            _resolveInitialSelection(cached);
+        showedCache = true;
+        emit(
+          HomeLoadedState(
+            currentChannel: initialChannel,
+            channels: activePlaylist,
+            allChannels: cached,
+            categoryIndex: categoryIndex,
+            isPremiumError: false,
+          ),
+        );
+
+        final jioService = _jioService ?? loc<JiotvGoProcessService>();
+        final isLocalJio =
+            initialChannel.id.endsWith('-jiotv') ||
+            initialChannel.streamUrl.contains('5050');
+        if (isLocalJio && !jioService.isRunning) {
+          unawaited(
+            jioService.ensureRunning().then((_) {
+              if (isClosed || state is! HomeLoadedState) return;
+              if (currentState.currentChannel.id == initialChannel.id) {
+                _playChannel(currentState.currentChannel);
+              }
+            }),
+          );
+        } else {
+          _playChannel(initialChannel);
+        }
+      }
+    }
+
     final result = await getChannels.execute();
     result.fold((_) {}, (r) {
       if (r.isEmpty) return;
 
-      int categoryIndex = 0;
-      List<ChannelEntity> activePlaylist = r;
+      if (showedCache && event.useCache && state is HomeLoadedState) {
+        final previous = currentState;
+        final (categoryIndex, activePlaylist, initialChannel) =
+            _resolveInitialSelection(
+              r,
+              preferredCategoryIndex: previous.categoryIndex,
+              preferredChannelId: previous.currentChannel.id,
+            );
 
-      if (settingsService.loadLastChannelListOnStart) {
-        final savedCategory = settingsService.lastChannelListCategory;
-        if (savedCategory >= 0 && savedCategory <= 3) {
-          categoryIndex = savedCategory;
-          if (categoryIndex == 1) {
-            final favs = r
-                .where((c) => hiveDb.getData(c.id, 'fav') == true)
-                .toList();
-            if (favs.isNotEmpty) {
-              activePlaylist = favs;
-            } else {
-              categoryIndex = 0;
-            }
-          } else if (categoryIndex == 2) {
-            final jios = r.where((c) => c.id.endsWith('-jiotv')).toList();
-            if (jios.isNotEmpty) {
-              activePlaylist = jios;
-            } else {
-              categoryIndex = 0;
-            }
-          } else if (categoryIndex == 3) {
-            final iptvs = r.where((c) => !c.id.endsWith('-jiotv')).toList();
-            if (iptvs.isNotEmpty) {
-              activePlaylist = iptvs;
-            } else {
-              categoryIndex = 0;
-            }
-          }
+        final streamChanged =
+            initialChannel.streamUrl != previous.currentChannel.streamUrl ||
+            initialChannel.licenseType != previous.currentChannel.licenseType ||
+            initialChannel.licenseKey != previous.currentChannel.licenseKey;
+
+        settingsService.lastSeenChannelId = initialChannel.id;
+        if (settingsService.loadLastChannelListOnStart) {
+          settingsService.lastChannelListCategory = categoryIndex;
         }
+
+        emit(
+          previous.copyWith(
+            currentChannel: initialChannel,
+            channels: activePlaylist,
+            allChannels: r,
+            categoryIndex: categoryIndex,
+            isPremiumError: streamChanged ? false : previous.isPremiumError,
+            errorMessage: streamChanged ? null : previous.errorMessage,
+          ),
+        );
+
+        if (streamChanged) {
+          _playChannel(initialChannel);
+        }
+        return;
       }
 
-      ChannelEntity initialChannel = activePlaylist.first;
-
-      if (settingsService.loadLastSeenChannelOnStart) {
-        final lastId = settingsService.lastSeenChannelId;
-        if (lastId != null && lastId.isNotEmpty) {
-          final inPlaylist = activePlaylist
-              .where((c) => c.id == lastId)
-              .firstOrNull;
-          if (inPlaylist != null) {
-            initialChannel = inPlaylist;
-          } else {
-            final inAll = r.where((c) => c.id == lastId).firstOrNull;
-            if (inAll != null) {
-              initialChannel = inAll;
-              activePlaylist = r;
-              categoryIndex = 0;
-            }
-          }
-        }
-      }
+      final (categoryIndex, activePlaylist, initialChannel) =
+          _resolveInitialSelection(r);
 
       settingsService.lastSeenChannelId = initialChannel.id;
       if (settingsService.loadLastChannelListOnStart) {

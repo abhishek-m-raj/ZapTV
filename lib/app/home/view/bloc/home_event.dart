@@ -2,7 +2,10 @@ part of 'home_bloc.dart';
 
 sealed class HomeEvent {}
 
-class HomeInitialEvent extends HomeEvent {}
+class HomeInitialEvent extends HomeEvent {
+  final bool useCache;
+  HomeInitialEvent({this.useCache = true});
+}
 
 class HomePreviousChannelEvent extends HomeEvent {}
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
@@ -38,13 +39,11 @@ void main() async {
   await setupLocator();
   await GetIt.instance.allReady();
 
-  // Initialize Upgrader service
-  await loc<UpgraderService>().init();
-
-  try {
-    await WakelockPlus.enable();
-  } catch (_) {}
   runApp(const ZapTV());
+
+  // Initialize non-critical services after first frame is scheduled
+  unawaited(loc<UpgraderService>().init());
+  unawaited(WakelockPlus.enable().catchError((_) {}));
 }
 
 void configTouchDevices() {

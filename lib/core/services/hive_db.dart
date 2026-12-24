@@ -70,6 +70,7 @@ class HiveDb {
   }
 
   static const String _lastInstalledVersionKey = 'last_installed_version';
+  static const String _cachedJioChannelsKey = 'cached_jiotv_channels';
 
   String? getLastInstalledVersion() {
     final val = getData(_lastInstalledVersionKey);
@@ -78,5 +79,18 @@ class HiveDb {
 
   Future<void> saveLastInstalledVersion(String version) async {
     await putData(_lastInstalledVersionKey, version);
+  }
+
+  String? getCachedJioChannelsJson() {
+    final val = getData(_cachedJioChannelsKey);
+    return val is String && val.isNotEmpty ? val : null;
+  }
+
+  Future<void> saveCachedJioChannelsJson(String json) async {
+    await putData(_cachedJioChannelsKey, json);
+  }
+
+  Future<void> clearCachedJioChannels() async {
+    deleteItem(_cachedJioChannelsKey, 'other');
   }
 }

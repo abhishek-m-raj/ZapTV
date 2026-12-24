@@ -73,7 +73,7 @@ class _MyHomePageState extends State<HomePage> {
         await hiveDb.putData('has_seen_jio_login', true);
 
         if (loggedIn == true) {
-          bloc.add(HomeInitialEvent());
+          bloc.add(HomeInitialEvent(useCache: false));
         }
       }
     } catch (_) {}
@@ -148,7 +148,7 @@ class _MyHomePageState extends State<HomePage> {
                 );
               },
           onJioLoginSuccess: () {
-            bloc.add(HomeInitialEvent());
+            bloc.add(HomeInitialEvent(useCache: false));
           },
           onPop: () async {
             await Future.delayed(const Duration(milliseconds: 500));
