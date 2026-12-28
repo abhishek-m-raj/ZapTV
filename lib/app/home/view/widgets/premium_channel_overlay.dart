@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:zaptv/app/home/domain/entities/channel.dart';
 
 /// Minimal overlay displaying only a large centered lock icon when a channel requires a premium subscription.

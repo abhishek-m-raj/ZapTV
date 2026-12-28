@@ -39,6 +39,7 @@ dependencies:
   pub_semver: ^2.1.4
   open_file: ^3.5.1
   flutter_device_kit: ^1.0.1
+  material_ui: ^1.14.0
 
 dependency_overrides:
   path_provider_android: 2.2.17

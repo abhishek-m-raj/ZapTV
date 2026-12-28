@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io' show File, Process;
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:install_plugin/install_plugin.dart';
 import 'package:open_file/open_file.dart';
 import 'package:permission_handler/permission_handler.dart';

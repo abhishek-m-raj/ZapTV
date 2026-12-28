@@ -11,7 +11,7 @@ permissions:
   packages: read
 
 env:
-  FLUTTER_VERSION: "3.44.6"
+  FLUTTER_VERSION: "3.50.4"
 
 jobs:
   detect-prerelease:
