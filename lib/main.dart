@@ -71,6 +71,7 @@ class ZapTV extends StatelessWidget {
       shortcuts: shortcuts,
       child: MaterialApp(
         title: 'ZapTV',
+        navigatorKey: rootNavigatorKey,
         debugShowCheckedModeBanner: false,
         theme: AppTheme.darkTheme,
         home: const HomePage(),

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:zaptv/app/home/domain/entities/channel.dart';
 import 'package:zaptv/app/menu/view/widgets/jiotv_login_dialog.dart';
 import 'package:zaptv/core/config/locator.dart';
 import 'package:zaptv/core/services/jiotvgo_process_service.dart';
 import 'package:zaptv/core/services/settings_service.dart';
+import 'package:zaptv/core/services/upgrader/export.dart';
 import 'package:zaptv/core/theme/app_theme.dart';
 import 'package:zaptv/core/widgets/channel_number_dialer.dart';
 import 'package:zaptv/core/widgets/tv_focusable_button.dart';
@@ -28,12 +30,14 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   final SettingsService _settingsService = loc<SettingsService>();
   final JiotvGoProcessService _jiotvService = loc<JiotvGoProcessService>();
+  final UpgraderService _upgraderService = loc<UpgraderService>();
 
   late bool _loadLastSeenChannel;
   late bool _loadLastChannelList;
   bool _isJioLoggedIn = false;
   bool _checkingJio = true;
   int _selectedTabIndex = 0; // 0: Playback, 1: JioTV, 2: About
+  String _appVersion = '';
   ChannelNumberController? _dialController;
 
   @override
@@ -49,6 +53,14 @@ class _SettingsPageState extends State<SettingsPage> {
       ServicesBinding.instance.keyboard.addHandler(_onKeyEvent);
     }
     _checkJioStatus();
+    _loadAppVersion();
+  }
+
+  Future<void> _loadAppVersion() async {
+    final info = await PackageInfo.fromPlatform();
+    if (mounted) {
+      setState(() => _appVersion = info.version);
+    }
   }
 
   @override
@@ -247,7 +259,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8.0),
                   child: Text(
-                    "ZapTV v1.0.0",
+                    _appVersion.isNotEmpty ? "ZapTV v$_appVersion" : "ZapTV",
                     style: TextStyle(
                       color: AppColors.claySoil.withValues(alpha: 0.8),
                       fontSize: 12,
@@ -572,9 +584,9 @@ class _SettingsPageState extends State<SettingsPage> {
                         color: AppColors.claySoil.withValues(alpha: 0.4),
                       ),
                     ),
-                    child: const Text(
-                      "v1.0.0",
-                      style: TextStyle(
+                    child: Text(
+                      _appVersion.isNotEmpty ? "v$_appVersion" : "v...",
+                      style: const TextStyle(
                         color: AppColors.lightBronze,
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -582,6 +594,17 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                   ),
                 ],
+              ),
+              const Spacer(),
+              TvFocusableButton(
+                autofocus: true,
+                onPressed: () => _upgraderService.check4updates(true),
+                icon: const Icon(Icons.system_update_rounded, size: 18),
+                label: const Text("Check for Updates"),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
               ),
             ],
           ),

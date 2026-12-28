@@ -22,32 +22,41 @@ class UpgraderService {
     required this.talker,
   });
 
-  late final String currentVersion;
+  String _currentVersion = '';
+  String get currentVersion => _currentVersion;
   final String releaseApiUrl =
       "https://api.github.com/repos/abhishek-m-raj/ZapTV/releases/latest";
 
   BuildContext? get _context => rootNavigatorKey.currentContext;
 
+  Future<void> _ensureVersionLoaded() async {
+    if (_currentVersion.isEmpty) {
+      final info = await PackageInfo.fromPlatform();
+      _currentVersion = info.version;
+    }
+  }
+
   Future<void> init() async {
     try {
-      final info = await PackageInfo.fromPlatform();
-      currentVersion = info.version;
+      await _ensureVersionLoaded();
 
       final lastVersion = hiveDb.getLastInstalledVersion();
-      if (lastVersion != null && lastVersion != currentVersion) {
+      if (lastVersion != null && lastVersion != _currentVersion) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (_context != null && _context!.mounted) {
             ZapSnackbar(
-              content: "App successfully updated to v$currentVersion",
+              content: "App successfully updated to v$_currentVersion",
               actionLabel: "OK",
             ).show(_context!);
           }
         });
       }
-      await hiveDb.saveLastInstalledVersion(currentVersion);
+      await hiveDb.saveLastInstalledVersion(_currentVersion);
 
       if (!Device.isWeb) {
-        check4updates();
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          check4updates();
+        });
       }
     } catch (e, s) {
       talker.handle(e, s);
@@ -56,6 +65,7 @@ class UpgraderService {
 
   Future<void> check4updates([bool manualCheck = false]) async {
     talker.info("Checking for ZapTV updates");
+    await _ensureVersionLoaded();
     if (manualCheck && _context != null && _context!.mounted) {
       showDialog(
         context: _context!,
