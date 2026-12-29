@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
-import 'package:zaptv/app/home/view/pages/home.dart';
+import 'package:zaptv/app/splash/view/pages/splash_page.dart';
 import 'package:zaptv/core/config/locator.dart';
 import 'package:zaptv/core/config/navigator.dart';
 import 'package:zaptv/core/services/upgrader/export.dart';
@@ -14,8 +14,6 @@ final shortcuts = {
   // 🖥️ TV-specific shortcuts
   ...{
     LogicalKeySet(LogicalKeyboardKey.select): const ActivateIntent(),
-    LogicalKeySet(LogicalKeyboardKey.numpadEnter): const ActivateIntent(),
-    LogicalKeySet(LogicalKeyboardKey.gameButtonA): const ActivateIntent(),
     LogicalKeySet(LogicalKeyboardKey.arrowLeft): const DirectionalFocusIntent(
       TraversalDirection.left,
     ),
@@ -37,7 +35,7 @@ void main() async {
   PaintingBinding.instance.imageCache.maximumSize = 1000;
   await Device.ensureInitialized();
   MediaKit.ensureInitialized();
-  await configTouchDevices();
+  configTouchDevices();
   await setupLocator();
   await GetIt.instance.allReady();
 
@@ -48,8 +46,8 @@ void main() async {
   unawaited(WakelockPlus.enable().catchError((_) {}));
 }
 
-Future<void> configTouchDevices() async {
-  await SystemChrome.setPreferredOrientations([
+void configTouchDevices() {
+  SystemChrome.setPreferredOrientations([
     DeviceOrientation.landscapeLeft,
     DeviceOrientation.landscapeRight,
   ]);
@@ -61,7 +59,7 @@ Future<void> configTouchDevices() async {
       systemNavigationBarIconBrightness: Brightness.light,
     ),
   );
-  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
 }
 
 class ZapTV extends StatelessWidget {
@@ -80,7 +78,7 @@ class ZapTV extends StatelessWidget {
           // ignore: deprecated_member_use
           return MaterialUiCompatibilityBridge(child: child!);
         },
-        home: const HomePage(),
+        home: const SplashPage(),
       ),
     );
   }
