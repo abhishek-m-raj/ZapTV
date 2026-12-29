@@ -28,39 +28,17 @@ class Sidebar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: 24),
-          // App Logo / Title
+          // App Logo
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            child: Row(
-              children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF10121A),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: const Color(0xFF1E212D),
-                      width: 1.0,
-                    ),
-                  ),
-                  child: const Icon(
-                    Icons.live_tv_rounded,
-                    color: AppColors.lightBronze,
-                    size: 22,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                const Text(
-                  "ZapTV",
-                  style: TextStyle(
-                    color: AppColors.almondSilk,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ],
+            padding: const EdgeInsets.symmetric(horizontal: 18.0),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Image.asset(
+                'assets/images/zaptv_logo.png',
+                height: 60,
+                fit: BoxFit.contain,
+                filterQuality: FilterQuality.high,
+              ),
             ),
           ),
           const SizedBox(height: 32),
