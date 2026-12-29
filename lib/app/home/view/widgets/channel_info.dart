@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter_device_kit/flutter_device_kit.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zaptv/app/home/domain/entities/channel.dart';
 import 'package:zaptv/core/theme/app_theme.dart';
@@ -30,25 +31,36 @@ class ChannelInfo extends StatelessWidget {
     final theme = Theme.of(context);
     final String timeString = _formatTime(DateTime.now());
 
-    return Positioned(
-      bottom: 0,
-      left: 0,
-      right: 0,
-      child: Container(
-        height: 200,
-        padding: const EdgeInsets.symmetric(horizontal: 50, vertical: 28),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              AppColors.black.withValues(alpha: 0.95),
-              AppColors.black.withValues(alpha: 0.70),
-              Colors.transparent,
-            ],
-            begin: Alignment.bottomCenter,
-            end: Alignment.topCenter,
-          ),
-        ),
-        child: Row(
+    return Positioned.fill(
+      child: Stack(
+        children: [
+          if (onOpenMenu != null && !Device.isTv)
+            Positioned(
+              top: 16,
+              right: 20,
+              child: SafeArea(
+                child: _ChannelInfoMenuButton(onTap: onOpenMenu!),
+              ),
+            ),
+          Positioned(
+            bottom: 0,
+            left: 0,
+            right: 0,
+            child: Container(
+              height: 180,
+              padding: const EdgeInsets.symmetric(horizontal: 50, vertical: 30),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    AppColors.black.withValues(alpha: 0.95),
+                    AppColors.black.withValues(alpha: 0.70),
+                    Colors.transparent,
+                  ],
+                  begin: Alignment.bottomCenter,
+                  end: Alignment.topCenter,
+                ),
+              ),
+              child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             // Logo
@@ -187,59 +199,6 @@ class ChannelInfo extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.end,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                if (onOpenMenu != null) ...[
-                  Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: onOpenMenu,
-                      borderRadius: BorderRadius.circular(10),
-                      hoverColor: AppColors.lightBronze.withValues(alpha: 0.14),
-                      splashColor: AppColors.lightBronze.withValues(alpha: 0.22),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF141622).withValues(alpha: 0.92),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: AppColors.lightBronze.withValues(alpha: 0.5),
-                            width: 1.2,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.45),
-                              blurRadius: 10,
-                              offset: const Offset(0, 3),
-                            ),
-                          ],
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.menu_rounded,
-                              size: 16,
-                              color: AppColors.lightBronze,
-                            ),
-                            SizedBox(width: 7),
-                            Text(
-                              'Menu',
-                              style: TextStyle(
-                                color: AppColors.almondSilk,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 0.3,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                ],
                 Text(
                   timeString,
                   style: theme.textTheme.headlineMedium?.copyWith(
@@ -260,6 +219,66 @@ class ChannelInfo extends StatelessWidget {
               ],
             ),
           ],
+        ),
+      ),
+    ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ChannelInfoMenuButton extends StatefulWidget {
+  final VoidCallback onTap;
+
+  const _ChannelInfoMenuButton({required this.onTap});
+
+  @override
+  State<_ChannelInfoMenuButton> createState() => _ChannelInfoMenuButtonState();
+}
+
+class _ChannelInfoMenuButtonState extends State<_ChannelInfoMenuButton> {
+  bool _isHovered = false;
+  bool _isPressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = _isHovered || _isPressed;
+
+    return Tooltip(
+      message: 'Channels',
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _isHovered = true),
+        onExit: (_) => setState(() {
+          _isHovered = false;
+          _isPressed = false;
+        }),
+        child: GestureDetector(
+          onTapDown: (_) => setState(() => _isPressed = true),
+          onTapUp: (_) => setState(() => _isPressed = false),
+          onTapCancel: () => setState(() => _isPressed = false),
+          onTap: widget.onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 140),
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              color: AppColors.black.withValues(alpha: active ? 0.72 : 0.45),
+              border: Border.all(
+                color: active
+                    ? AppColors.lightBronze.withValues(alpha: 0.7)
+                    : Colors.white.withValues(alpha: 0.16),
+                width: 1,
+              ),
+            ),
+            child: const Icon(
+              Icons.menu_rounded,
+              size: 20,
+              color: AppColors.almondSilk,
+            ),
+          ),
         ),
       ),
     );
