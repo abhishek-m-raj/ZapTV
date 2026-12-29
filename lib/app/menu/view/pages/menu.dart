@@ -405,13 +405,25 @@ class _MenuPageState extends State<MenuPage> {
             // MAIN CONTENT (TOP CHANNEL PREVIEW & CHANNEL GRID)
             Expanded(
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   // TOP CHANNEL PREVIEW HEADER
                   ValueListenableBuilder<ChannelEntity?>(
                     valueListenable: _focusedChannelNotifier,
                     builder: (context, activeChannel, child) {
                       if (activeChannel == null) {
-                        return const SizedBox(height: 200);
+                        return Container(
+                          height: 200,
+                          decoration: const BoxDecoration(
+                            color: AppColors.black,
+                            border: Border(
+                              bottom: BorderSide(
+                                color: Color(0xFF161822),
+                                width: 1.0,
+                              ),
+                            ),
+                          ),
+                        );
                       }
 
                       return Container(
@@ -626,10 +638,13 @@ class _MenuPageState extends State<MenuPage> {
                   ),
 
                   // CHANNEL SEARCH BOX
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24.0, 14.0, 24.0, 14.0),
-                    child: Row(
-                      children: [
+                  if (displayed.isNotEmpty || _searchQuery.trim().isNotEmpty)
+                    SizedBox(
+                    height: 76,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(24.0, 14.0, 24.0, 14.0),
+                      child: Row(
+                        children: [
                         Expanded(
                           child: Focus(
                             focusNode: _searchFocusNode,
@@ -739,7 +754,8 @@ class _MenuPageState extends State<MenuPage> {
                           const SizedBox(width: 8),
                           _SearchClearButton(onPressed: _clearSearch),
                         ],
-                      ],
+                        ],
+                      ),
                     ),
                   ),
 
