@@ -269,16 +269,6 @@ class _MenuPageState extends State<MenuPage> {
     });
   }
 
-  Future<void> _openDialPadDialog() async {
-    final chosen = await showDialog<ChannelEntity>(
-      context: context,
-      builder: (context) => ChannelDialPadDialog(allChannels: _allChannels),
-    );
-    if (chosen != null && mounted) {
-      _jumpToChannel(chosen);
-    }
-  }
-
   FocusNode _getTileFocusNode(String channelId) {
     return _tileFocusNodes.putIfAbsent(
       channelId,
@@ -393,7 +383,6 @@ class _MenuPageState extends State<MenuPage> {
                 Sidebar(
                   selectedCategoryIndex: _selectedCategoryIndex,
                   onCategorySelected: _onCategorySelect,
-                  onDialPressed: _openDialPadDialog,
                   onSettingsPressed: () async {
                     await Navigator.push(
                       context,
