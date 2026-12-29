@@ -112,7 +112,9 @@ class _MyHomePageState extends State<HomePage> {
       return true;
     } else if (key == LogicalKeyboardKey.select ||
         key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter ||
         key == LogicalKeyboardKey.space ||
+        key == LogicalKeyboardKey.gameButtonA ||
         key == LogicalKeyboardKey.keyM ||
         key == LogicalKeyboardKey.contextMenu) {
       return openMenu();
@@ -195,6 +197,7 @@ class _MyHomePageState extends State<HomePage> {
                   ChannelInfo(
                     currentChannel: state.currentChannel,
                     isPremiumError: state.isPremiumError,
+                    onOpenMenu: openMenu,
                   ),
                 ChannelNumberOsd(controller: _dialController),
               ],

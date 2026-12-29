@@ -227,6 +227,13 @@ class _MenuPageState extends State<MenuPage> {
   bool _onKeyEvent(KeyEvent event) {
     if (!mounted || ModalRoute.of(context)?.isCurrent != true) return false;
     if (_searchFocusNode.hasFocus) return false;
+    if (event is KeyDownEvent &&
+        (event.logicalKey == LogicalKeyboardKey.escape ||
+            event.logicalKey == LogicalKeyboardKey.goBack ||
+            event.logicalKey == LogicalKeyboardKey.browserBack)) {
+      Navigator.of(context).maybePop();
+      return true;
+    }
     return _dialController.handleKeyEvent(event);
   }
 
@@ -375,7 +382,8 @@ class _MenuPageState extends State<MenuPage> {
       },
       child: Scaffold(
         backgroundColor: AppColors.black,
-        body: Stack(
+        body: SafeArea(
+          child: Stack(
           children: [
             Row(
               children: [
@@ -383,6 +391,7 @@ class _MenuPageState extends State<MenuPage> {
                 Sidebar(
                   selectedCategoryIndex: _selectedCategoryIndex,
                   onCategorySelected: _onCategorySelect,
+                  onBackPressed: () => Navigator.of(context).maybePop(),
                   onSettingsPressed: () async {
                     await Navigator.push(
                       context,
@@ -850,6 +859,7 @@ class _MenuPageState extends State<MenuPage> {
             ),
             ChannelNumberOsd(controller: _dialController),
           ],
+        ),
         ),
       ),
     );

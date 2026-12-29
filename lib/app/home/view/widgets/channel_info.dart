@@ -7,11 +7,13 @@ import 'package:zaptv/core/widgets/channel_number_dialer.dart';
 class ChannelInfo extends StatelessWidget {
   final ChannelEntity currentChannel;
   final bool isPremiumError;
+  final VoidCallback? onOpenMenu;
 
   const ChannelInfo({
     super.key,
     required this.currentChannel,
     this.isPremiumError = false,
+    this.onOpenMenu,
   });
 
   String _formatTime(DateTime time) {
@@ -33,8 +35,8 @@ class ChannelInfo extends StatelessWidget {
       left: 0,
       right: 0,
       child: Container(
-        height: 180,
-        padding: const EdgeInsets.symmetric(horizontal: 50, vertical: 30),
+        height: 200,
+        padding: const EdgeInsets.symmetric(horizontal: 50, vertical: 28),
         decoration: BoxDecoration(
           gradient: LinearGradient(
             colors: [
@@ -185,6 +187,59 @@ class ChannelInfo extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.end,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
+                if (onOpenMenu != null) ...[
+                  Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: onOpenMenu,
+                      borderRadius: BorderRadius.circular(10),
+                      hoverColor: AppColors.lightBronze.withValues(alpha: 0.14),
+                      splashColor: AppColors.lightBronze.withValues(alpha: 0.22),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF141622).withValues(alpha: 0.92),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: AppColors.lightBronze.withValues(alpha: 0.5),
+                            width: 1.2,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.45),
+                              blurRadius: 10,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.menu_rounded,
+                              size: 16,
+                              color: AppColors.lightBronze,
+                            ),
+                            SizedBox(width: 7),
+                            Text(
+                              'Menu',
+                              style: TextStyle(
+                                color: AppColors.almondSilk,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 0.3,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 Text(
                   timeString,
                   style: theme.textTheme.headlineMedium?.copyWith(

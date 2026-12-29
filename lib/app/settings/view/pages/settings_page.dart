@@ -50,8 +50,8 @@ class _SettingsPageState extends State<SettingsPage> {
         getChannels: () => widget.allChannels,
         onChannelMatched: (channel) => widget.onJumpToChannel?.call(channel),
       );
-      ServicesBinding.instance.keyboard.addHandler(_onKeyEvent);
     }
+    ServicesBinding.instance.keyboard.addHandler(_onKeyEvent);
     _checkJioStatus();
     _loadAppVersion();
   }
@@ -65,15 +65,20 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   void dispose() {
-    if (_dialController != null) {
-      ServicesBinding.instance.keyboard.removeHandler(_onKeyEvent);
-      _dialController!.dispose();
-    }
+    ServicesBinding.instance.keyboard.removeHandler(_onKeyEvent);
+    _dialController?.dispose();
     super.dispose();
   }
 
   bool _onKeyEvent(KeyEvent event) {
     if (!mounted || ModalRoute.of(context)?.isCurrent != true) return false;
+    if (event is KeyDownEvent &&
+        (event.logicalKey == LogicalKeyboardKey.escape ||
+            event.logicalKey == LogicalKeyboardKey.goBack ||
+            event.logicalKey == LogicalKeyboardKey.browserBack)) {
+      Navigator.of(context).maybePop();
+      return true;
+    }
     return _dialController?.handleKeyEvent(event) ?? false;
   }
 
@@ -169,141 +174,123 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isCompact = screenWidth < 800;
+
     return Scaffold(
       backgroundColor: AppColors.black,
-      body: Stack(
-        children: [
-          Row(
-            children: [
-          // LEFT NAVIGATION RAIL
-          Container(
-            width: 270,
-            decoration: BoxDecoration(
-              color: AppColors.surfaceSidebar,
-              border: Border(
-                right: BorderSide(
-                  color: const Color(0xFF161822),
-                  width: 1,
-                ),
-              ),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 32),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+      body: SafeArea(
+        child: Stack(
+          children: [
+            Row(
               children: [
-                // Settings Header
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                  child: Row(
+                // LEFT NAVIGATION RAIL
+                Container(
+                  width: isCompact ? 220 : 270,
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceSidebar,
+                    border: Border(
+                      right: BorderSide(
+                        color: const Color(0xFF161822),
+                        width: 1,
+                      ),
+                    ),
+                  ),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: isCompact ? 20 : 32,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF10121A),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: const Color(0xFF1E212D),
-                            width: 1.0,
-                          ),
-                        ),
-                        child: const Icon(
-                          Icons.settings_rounded,
-                          color: AppColors.lightBronze,
-                          size: 20,
+                      // Nav Tabs & Back Button
+                      TvFocusableButton(
+                        onPressed: () => Navigator.of(context).maybePop(),
+                        icon: const Icon(Icons.arrow_back_rounded, size: 20),
+                        label: const Text("Back"),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      const Text(
-                        "Settings",
-                        style: TextStyle(
-                          color: AppColors.almondSilk,
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.5,
+                      const SizedBox(height: 8),
+                      _SettingsNavItem(
+                        icon: Icons.play_circle_outline,
+                        label: "Playback & Startup",
+                        isSelected: _selectedTabIndex == 0,
+                        onSelect: () => setState(() => _selectedTabIndex = 0),
+                      ),
+                      const SizedBox(height: 8),
+                      _SettingsNavItem(
+                        icon: Icons.cell_tower,
+                        label: "JioTV Account",
+                        isSelected: _selectedTabIndex == 1,
+                        badgeText: _isJioLoggedIn ? "ACTIVE" : null,
+                        badgeColor: AppColors.lightBronze,
+                        onSelect: () => setState(() => _selectedTabIndex = 1),
+                      ),
+                      const SizedBox(height: 8),
+                      _SettingsNavItem(
+                        icon: Icons.info_outline,
+                        label: "About ZapTV",
+                        isSelected: _selectedTabIndex == 2,
+                        onSelect: () => setState(() => _selectedTabIndex = 2),
+                      ),
+                      const Spacer(),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                        child: Text(
+                          _appVersion.isNotEmpty
+                              ? "ZapTV v$_appVersion"
+                              : "ZapTV",
+                          style: TextStyle(
+                            color: AppColors.claySoil.withValues(alpha: 0.8),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 24),
-                Divider(
-                  color: AppColors.claySoil.withValues(alpha: 0.25),
-                  height: 1,
-                ),
-                const SizedBox(height: 20),
 
-                // Nav Tabs
-                _SettingsNavItem(
-                  icon: Icons.play_circle_outline,
-                  label: "Playback & Startup",
-                  isSelected: _selectedTabIndex == 0,
-                  onSelect: () => setState(() => _selectedTabIndex = 0),
-                ),
-                const SizedBox(height: 8),
-                _SettingsNavItem(
-                  icon: Icons.cell_tower,
-                  label: "JioTV Account",
-                  isSelected: _selectedTabIndex == 1,
-                  badgeText: _isJioLoggedIn ? "ACTIVE" : null,
-                  badgeColor: AppColors.lightBronze,
-                  onSelect: () => setState(() => _selectedTabIndex = 1),
-                ),
-                const SizedBox(height: 8),
-                _SettingsNavItem(
-                  icon: Icons.info_outline,
-                  label: "About ZapTV",
-                  isSelected: _selectedTabIndex == 2,
-                  onSelect: () => setState(() => _selectedTabIndex = 2),
-                ),
-                const Spacer(),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                  child: Text(
-                    _appVersion.isNotEmpty ? "ZapTV v$_appVersion" : "ZapTV",
-                    style: TextStyle(
-                      color: AppColors.claySoil.withValues(alpha: 0.8),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
+                // RIGHT CONTENT PANE
+                Expanded(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 150),
+                    child: _buildSelectedTabContent(isCompact: isCompact),
                   ),
                 ),
               ],
             ),
-          ),
-
-              // RIGHT CONTENT PANE
-              Expanded(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 150),
-                  child: _buildSelectedTabContent(),
-                ),
-              ),
-            ],
-          ),
-          if (_dialController != null)
-            ChannelNumberOsd(controller: _dialController!),
-        ],
+            if (_dialController != null)
+              ChannelNumberOsd(controller: _dialController!),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildSelectedTabContent() {
+  Widget _buildSelectedTabContent({required bool isCompact}) {
     switch (_selectedTabIndex) {
       case 0:
-        return _buildPlaybackTab();
+        return _buildPlaybackTab(isCompact: isCompact);
       case 1:
-        return _buildJioTab();
+        return _buildJioTab(isCompact: isCompact);
       case 2:
       default:
-        return _buildAboutTab();
+        return _buildAboutTab(isCompact: isCompact);
     }
   }
 
   // TAB 0: Playback & Startup
-  Widget _buildPlaybackTab() {
+  Widget _buildPlaybackTab({required bool isCompact}) {
     return ListView(
       key: const ValueKey('tab_playback'),
-      padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 36),
+      padding: EdgeInsets.symmetric(
+        horizontal: isCompact ? 20 : 48,
+        vertical: isCompact ? 24 : 36,
+      ),
       children: [
         const _SectionHeader(
           title: "Startup & Playback",
@@ -344,10 +331,13 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   // TAB 1: JioTV Integration
-  Widget _buildJioTab() {
+  Widget _buildJioTab({required bool isCompact}) {
     return ListView(
       key: const ValueKey('tab_jiotv'),
-      padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 36),
+      padding: EdgeInsets.symmetric(
+        horizontal: isCompact ? 20 : 48,
+        vertical: isCompact ? 24 : 36,
+      ),
       children: [
         const _SectionHeader(
           title: "JioTV Integration",
@@ -417,7 +407,10 @@ class _SettingsPageState extends State<SettingsPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 8,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               const Text(
                                 "JioTV Mobile Account",
@@ -427,7 +420,6 @@ class _SettingsPageState extends State<SettingsPage> {
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
-                              const SizedBox(width: 12),
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 10,
@@ -483,7 +475,9 @@ class _SettingsPageState extends State<SettingsPage> {
                   height: 1,
                 ),
                 const SizedBox(height: 20),
-                Row(
+                Wrap(
+                  spacing: 14,
+                  runSpacing: 12,
                   children: [
                     if (!_isJioLoggedIn) ...[
                       TvFocusableButton(
@@ -499,7 +493,6 @@ class _SettingsPageState extends State<SettingsPage> {
                         icon: const Icon(Icons.refresh),
                         label: const Text("Re-authenticate / Change Number"),
                       ),
-                      const SizedBox(width: 14),
                       TvFocusableButton(
                         onPressed: _handleLogout,
                         icon: const Icon(Icons.logout),
@@ -525,10 +518,13 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   // TAB 2: About ZapTV
-  Widget _buildAboutTab() {
+  Widget _buildAboutTab({required bool isCompact}) {
     return ListView(
       key: const ValueKey('tab_about'),
-      padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 40),
+      padding: EdgeInsets.symmetric(
+        horizontal: isCompact ? 20 : 48,
+        vertical: isCompact ? 24 : 40,
+      ),
       children: [
         // App Header Card
         Container(
@@ -559,43 +555,45 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               ),
               const SizedBox(width: 20),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    "ZapTV",
-                    style: TextStyle(
-                      color: AppColors.almondSilk,
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceElevated,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(
-                        color: AppColors.claySoil.withValues(alpha: 0.4),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      "ZapTV",
+                      style: TextStyle(
+                        color: AppColors.almondSilk,
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 0.5,
                       ),
                     ),
-                    child: Text(
-                      _appVersion.isNotEmpty ? "v$_appVersion" : "v...",
-                      style: const TextStyle(
-                        color: AppColors.lightBronze,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceElevated,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: AppColors.claySoil.withValues(alpha: 0.4),
+                        ),
+                      ),
+                      child: Text(
+                        _appVersion.isNotEmpty ? "v$_appVersion" : "v...",
+                        style: const TextStyle(
+                          color: AppColors.lightBronze,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              const Spacer(),
+              const SizedBox(width: 12),
               TvFocusableButton(
                 autofocus: true,
                 onPressed: () => _upgraderService.check4updates(true),

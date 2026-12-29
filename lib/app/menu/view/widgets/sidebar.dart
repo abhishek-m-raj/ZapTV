@@ -6,12 +6,14 @@ class Sidebar extends StatelessWidget {
   final int selectedCategoryIndex;
   final ValueChanged<int> onCategorySelected;
   final VoidCallback onSettingsPressed;
+  final VoidCallback? onBackPressed;
 
   const Sidebar({
     super.key,
     required this.selectedCategoryIndex,
     required this.onCategorySelected,
     required this.onSettingsPressed,
+    this.onBackPressed,
   });
 
   @override
@@ -72,12 +74,20 @@ class Sidebar extends StatelessWidget {
 
           const Spacer(),
 
-          // Settings
+          // Settings & Back
           _SidebarActionButton(
             icon: Icons.settings_rounded,
             label: "Settings",
             onPressed: onSettingsPressed,
           ),
+          if (onBackPressed != null) ...[
+            const SizedBox(height: 8),
+            _SidebarActionButton(
+              icon: Icons.arrow_back_rounded,
+              label: "Back",
+              onPressed: onBackPressed!,
+            ),
+          ],
           const SizedBox(height: 20),
         ],
       ),

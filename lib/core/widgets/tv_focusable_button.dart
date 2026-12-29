@@ -99,9 +99,22 @@ class _TvFocusableButtonState extends State<TvFocusableButton> {
         : (widget.unfocusedBorderColor ?? const Color(0xFF1E212D));
 
     return FocusableActionDetector(
+      focusNode: widget.focusNode,
+      autofocus: widget.autofocus,
+      onFocusChange: (focusValue) {
+        if (mounted && _isFocused != focusValue) {
+          setState(() {
+            _isFocused = focusValue;
+          });
+        }
+      },
       shortcuts: {
         const SingleActivator(LogicalKeyboardKey.enter, includeRepeats: false):
             const ActivateIntent(),
+        const SingleActivator(
+          LogicalKeyboardKey.numpadEnter,
+          includeRepeats: false,
+        ): const ActivateIntent(),
         const SingleActivator(LogicalKeyboardKey.select, includeRepeats: false):
             const ActivateIntent(),
         const SingleActivator(LogicalKeyboardKey.space, includeRepeats: false):
@@ -111,15 +124,17 @@ class _TvFocusableButtonState extends State<TvFocusableButton> {
           includeRepeats: false,
         ): const ActivateIntent(),
       },
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) {
+            widget.onPressed();
+            return null;
+          },
+        ),
+      },
       child: InkWell(
-        focusNode: widget.focusNode,
-        autofocus: widget.autofocus,
+        canRequestFocus: false,
         onTap: widget.onPressed,
-        onFocusChange: (focusValue) {
-          setState(() {
-            _isFocused = focusValue;
-          });
-        },
         borderRadius: BorderRadius.circular(widget.borderRadius),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),

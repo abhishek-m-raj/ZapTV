@@ -14,6 +14,8 @@ final shortcuts = {
   // 🖥️ TV-specific shortcuts
   ...{
     LogicalKeySet(LogicalKeyboardKey.select): const ActivateIntent(),
+    LogicalKeySet(LogicalKeyboardKey.numpadEnter): const ActivateIntent(),
+    LogicalKeySet(LogicalKeyboardKey.gameButtonA): const ActivateIntent(),
     LogicalKeySet(LogicalKeyboardKey.arrowLeft): const DirectionalFocusIntent(
       TraversalDirection.left,
     ),
@@ -35,7 +37,7 @@ void main() async {
   PaintingBinding.instance.imageCache.maximumSize = 1000;
   await Device.ensureInitialized();
   MediaKit.ensureInitialized();
-  configTouchDevices();
+  await configTouchDevices();
   await setupLocator();
   await GetIt.instance.allReady();
 
@@ -46,8 +48,8 @@ void main() async {
   unawaited(WakelockPlus.enable().catchError((_) {}));
 }
 
-void configTouchDevices() {
-  SystemChrome.setPreferredOrientations([
+Future<void> configTouchDevices() async {
+  await SystemChrome.setPreferredOrientations([
     DeviceOrientation.landscapeLeft,
     DeviceOrientation.landscapeRight,
   ]);
@@ -59,7 +61,7 @@ void configTouchDevices() {
       systemNavigationBarIconBrightness: Brightness.light,
     ),
   );
-  SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
 }
 
 class ZapTV extends StatelessWidget {
