@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:custom_tv_text_field/custom_tv_text_field.dart';
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart' as legacy;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:zaptv/app/home/domain/entities/channel.dart';
@@ -659,58 +661,61 @@ class _MenuPageState extends State<MenuPage> {
                                     : null,
                               ),
                               child: ExcludeFocus(
-                                child: CustomTVTextField(
-                                  key: _searchFieldKey,
-                                  controller: _searchController,
-                                  isFocused: _isSearchFocused,
-                                  hint:
-                                      'Search channels by name, group, or number...',
-                                  keyboardType: KeyboardType.alphabetic,
-                                  textFieldType: TextFieldType.other,
-                                  backgroundColor: _isSearchFocused
-                                      ? const Color(0xFF141622)
-                                      : const Color(0xFF0C0E14),
-                                  borderColor: const Color(0xFF1E212D),
-                                  focusedBorderColor: AppColors.lightBronze,
-                                  borderRadius: 12,
-                                  contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 12,
-                                  ),
-                                  textStyle: const TextStyle(
-                                    color: AppColors.almondSilk,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                  hintStyle: TextStyle(
-                                    color: AppColors.almondSilk.withValues(
-                                      alpha: 0.4,
+                                child: legacy.Material(
+                                  type: legacy.MaterialType.transparency,
+                                  child: CustomTVTextField(
+                                    key: _searchFieldKey,
+                                    controller: _searchController,
+                                    isFocused: _isSearchFocused,
+                                    hint:
+                                        'Search channels by name, group, or number...',
+                                    keyboardType: KeyboardType.alphabetic,
+                                    textFieldType: TextFieldType.other,
+                                    backgroundColor: _isSearchFocused
+                                        ? const Color(0xFF141622)
+                                        : const Color(0xFF0C0E14),
+                                    borderColor: const Color(0xFF1E212D),
+                                    focusedBorderColor: AppColors.lightBronze,
+                                    borderRadius: 12,
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 12,
                                     ),
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w400,
-                                  ),
-                                  prefixIcon: Padding(
-                                    padding: const EdgeInsets.only(
-                                      left: 14,
-                                      right: 10,
+                                    textStyle: const TextStyle(
+                                      color: AppColors.almondSilk,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w500,
                                     ),
-                                    child: Icon(
-                                      Icons.search_rounded,
-                                      size: 20,
-                                      color: _isSearchFocused
-                                          ? AppColors.lightBronze
-                                          : AppColors.lightBronze.withValues(
-                                              alpha: 0.7,
-                                            ),
+                                    hintStyle: TextStyle(
+                                      color: AppColors.almondSilk.withValues(
+                                        alpha: 0.4,
+                                      ),
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w400,
                                     ),
+                                    prefixIcon: Padding(
+                                      padding: const EdgeInsets.only(
+                                        left: 14,
+                                        right: 10,
+                                      ),
+                                      child: Icon(
+                                        Icons.search_rounded,
+                                        size: 20,
+                                        color: _isSearchFocused
+                                            ? AppColors.lightBronze
+                                            : AppColors.lightBronze.withValues(
+                                                alpha: 0.7,
+                                              ),
+                                      ),
+                                    ),
+                                    onFieldSubmitted: (_) {
+                                      if (_displayedChannels.isNotEmpty) {
+                                        _getTileFocusNode(
+                                          _displayedChannels.first.id,
+                                        ).requestFocus();
+                                      }
+                                    },
                                   ),
-                                  onFieldSubmitted: (_) {
-                                    if (_displayedChannels.isNotEmpty) {
-                                      _getTileFocusNode(
-                                        _displayedChannels.first.id,
-                                      ).requestFocus();
-                                    }
-                                  },
                                 ),
                               ),
                             ),

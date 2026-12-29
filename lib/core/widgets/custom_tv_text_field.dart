@@ -1,3 +1,5 @@
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart' as legacy;
 import 'package:material_ui/material_ui.dart';
 import 'package:custom_tv_text_field/custom_tv_text_field.dart';
 import 'package:zaptv/core/theme/app_theme.dart';
@@ -46,29 +48,32 @@ class _CustomTvTextFieldState extends State<CustomTvTextField> {
       tfType = TextFieldType.phone;
     }
 
-    return CustomTVTextField(
-      key: widget.fieldKey,
-      controller: widget.controller,
-      hint: widget.labelText,
-      isFocused: widget.isFocused,
-      keyboardType: kbType,
-      textFieldType: tfType,
-      backgroundColor: AppColors.surfaceElevated,
-      focusedBorderColor: AppColors.lightBronze,
-      borderRadius: 12,
-      prefixIcon: widget.prefixText.isNotEmpty
-          ? Container(
-              padding: const EdgeInsets.only(left: 12.0, right: 4.0, top: 14.0),
-              child: Text(
-                widget.prefixText,
-                style: TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
+    return legacy.Material(
+      type: legacy.MaterialType.transparency,
+      child: CustomTVTextField(
+        key: widget.fieldKey,
+        controller: widget.controller,
+        hint: widget.labelText,
+        isFocused: widget.isFocused,
+        keyboardType: kbType,
+        textFieldType: tfType,
+        backgroundColor: AppColors.surfaceElevated,
+        focusedBorderColor: AppColors.lightBronze,
+        borderRadius: 12,
+        prefixIcon: widget.prefixText.isNotEmpty
+            ? Container(
+                padding: const EdgeInsets.only(left: 12.0, right: 4.0, top: 14.0),
+                child: Text(
+                  widget.prefixText,
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
-            )
-          : null,
+              )
+            : null,
+      ),
     );
   }
 }

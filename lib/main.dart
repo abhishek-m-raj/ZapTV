@@ -74,6 +74,10 @@ class ZapTV extends StatelessWidget {
         navigatorKey: rootNavigatorKey,
         debugShowCheckedModeBanner: false,
         theme: AppTheme.darkTheme,
+        builder: (context, child) {
+          // ignore: deprecated_member_use
+          return MaterialUiCompatibilityBridge(child: child!);
+        },
         home: const HomePage(),
       ),
     );
