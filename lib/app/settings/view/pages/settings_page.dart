@@ -72,14 +72,15 @@ class _SettingsPageState extends State<SettingsPage> {
 
   bool _onKeyEvent(KeyEvent event) {
     if (!mounted || ModalRoute.of(context)?.isCurrent != true) return false;
+    if (_dialController?.handleKeyEvent(event) == true) return true;
+    // Let platform back navigation (Android TV remote / system back) handle
+    // goBack/browserBack via Navigator/PopScope to avoid double-popping.
     if (event is KeyDownEvent &&
-        (event.logicalKey == LogicalKeyboardKey.escape ||
-            event.logicalKey == LogicalKeyboardKey.goBack ||
-            event.logicalKey == LogicalKeyboardKey.browserBack)) {
+        event.logicalKey == LogicalKeyboardKey.escape) {
       Navigator.of(context).maybePop();
       return true;
     }
-    return _dialController?.handleKeyEvent(event) ?? false;
+    return false;
   }
 
   Future<void> _checkJioStatus() async {

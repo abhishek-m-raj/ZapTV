@@ -11,8 +11,10 @@ import 'package:zaptv/core/config/locator.dart';
 import 'package:zaptv/core/services/zap_video_controller.dart';
 import 'package:zaptv/core/widgets/zap_video_view.dart';
 import 'package:zaptv/core/services/hive_db.dart';
+import 'package:zaptv/core/theme/app_theme.dart';
 import 'package:zaptv/app/menu/view/widgets/jiotv_login_dialog.dart';
 import 'package:zaptv/core/widgets/channel_number_dialer.dart';
+import 'package:zaptv/core/widgets/tv_focusable_button.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -24,6 +26,7 @@ class HomePage extends StatefulWidget {
 class _MyHomePageState extends State<HomePage> {
   late final HomeBloc bloc;
   late bool isMenuOpened;
+  bool _isExitDialogOpen = false;
   Timer? channelInfoTimer;
   late final ChannelNumberController _dialController;
 
@@ -118,8 +121,80 @@ class _MyHomePageState extends State<HomePage> {
         key == LogicalKeyboardKey.keyM ||
         key == LogicalKeyboardKey.contextMenu) {
       return openMenu();
+    } else if (key == LogicalKeyboardKey.escape) {
+      unawaited(_confirmExit());
+      return true;
     } else {
       return false;
+    }
+  }
+
+  Future<void> _confirmExit() async {
+    if (_isExitDialogOpen || !mounted) return;
+    _isExitDialogOpen = true;
+    try {
+      final shouldExit = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: AppColors.surfaceDialog,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(
+              color: AppColors.claySoil.withValues(alpha: 0.5),
+              width: 1.2,
+            ),
+          ),
+          title: const Row(
+            children: [
+              Icon(
+                Icons.exit_to_app_rounded,
+                color: AppColors.lightBronze,
+                size: 24,
+              ),
+              SizedBox(width: 10),
+              Text(
+                "Exit ZapTV?",
+                style: TextStyle(
+                  color: AppColors.almondSilk,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          content: Text(
+            "Are you sure you want to exit the app?",
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
+          ),
+          actions: [
+            TvFocusableButton(
+              autofocus: true,
+              onPressed: () => Navigator.of(ctx).pop(false),
+              label: const Text("Cancel"),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            ),
+            const SizedBox(width: 8),
+            TvFocusableButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              label: const Text("Exit"),
+              unfocusedBackgroundColor: AppColors.richMahogany.withValues(
+                alpha: 0.5,
+              ),
+              unfocusedTextColor: AppColors.almondSilk,
+              unfocusedBorderColor: AppColors.claySoil.withValues(alpha: 0.5),
+              focusedBackgroundColor: AppColors.richMahogany,
+              focusedBorderColor: AppColors.lightBronze,
+              focusedTextColor: AppColors.almondSilk,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            ),
+          ],
+        ),
+      );
+
+      if (shouldExit == true) {
+        await SystemNavigator.pop();
+      }
+    } finally {
+      _isExitDialogOpen = false;
     }
   }
 
@@ -166,7 +241,13 @@ class _MyHomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        unawaited(_confirmExit());
+      },
+      child: Scaffold(
       body: BlocBuilder<HomeBloc, HomeState>(
         bloc: bloc,
         builder: (context, state) {
@@ -204,6 +285,7 @@ class _MyHomePageState extends State<HomePage> {
             ),
           );
         },
+      ),
       ),
     );
   }
